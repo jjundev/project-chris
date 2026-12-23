@@ -1,0 +1,57 @@
+{
+  "$description": "Tier 2 Semantic Tokens — Light Theme",
+  "color": {
+    "bg": {
+      "canvas": { "$type": "color", "$value": "{color.neutral.0}", "$description": "Primary page background" },
+      "subtle": { "$type": "color", "$value": "{color.neutral.50}", "$description": "Secondary section / grouped background" },
+      "muted": { "$type": "color", "$value": "{color.neutral.100}", "$description": "Input fill or recessed container" },
+      "elevated": { "$type": "color", "$value": "{color.neutral.0}", "$description": "Card, dialog, bottom-sheet surface" },
+      "inverse": { "$type": "color", "$value": "{color.neutral.900}", "$description": "Toast / dark tooltip background" },
+      "brandSubtle": { "$type": "color", "$value": "{color.brand.50}", "$description": "Brand tinted highlight surface" },
+      "successSubtle": { "$type": "color", "$value": "{color.success.50}" },
+      "warningSubtle": { "$type": "color", "$value": "{color.warning.50}" },
+      "dangerSubtle": { "$type": "color", "$value": "{color.danger.50}" },
+      "infoSubtle": { "$type": "color", "$value": "{color.info.50}" },
+      "scrim": { "$type": "color", "$value": "{color.alpha.scrimLight}" }
+    },
+    "fg": {
+      "primary": { "$type": "color", "$value": "{color.neutral.900}", "$description": "Headings and primary body copy" },
+      "secondary": { "$type": "color", "$value": "{color.neutral.600}", "$description": "Supporting descriptions and labels" },
+      "tertiary": { "$type": "color", "$value": "{color.neutral.500}", "$description": "Captions, timestamps, placeholders (AA compliant)" },
+      "disabled": { "$type": "color", "$value": "{color.neutral.400}", "$description": "Inactive control text" },
+      "inverse": { "$type": "color", "$value": "{color.neutral.0}", "$description": "Text on bg.inverse surfaces" },
+      "onBrand": { "$type": "color", "$value": "{color.neutral.0}", "$description": "Text on primary brand buttons" },
+      "onDanger": { "$type": "color", "$value": "{color.neutral.0}", "$description": "Text on danger buttons" },
+      "brand": { "$type": "color", "$value": "{color.brand.600}", "$description": "Inline links and active tab text" },
+      "success": { "$type": "color", "$value": "{color.success.600}" },
+      "warning": { "$type": "color", "$value": "{color.warning.600}" },
+      "danger": { "$type": "color", "$value": "{color.danger.600}" },
+      "info": { "$type": "color", "$value": "{color.info.600}" }
+    },
+    "border": {
+      "subtle": { "$type": "color", "$value": "{color.neutral.100}", "$description": "Hairline list divider" },
+      "default": { "$type": "color", "$value": "{color.neutral.200}", "$description": "Card and input default outline" },
+      "strong": { "$type": "color", "$value": "{color.neutral.300}", "$description": "Hover border and clear separation" },
+      "focus": { "$type": "color", "$value": "{color.brand.500}", "$description": "Keyboard focus ring" },
+      "danger": { "$type": "color", "$value": "{color.danger.500}", "$description": "Validation error outline" }
+    },
+    "interactive": {
+      "primaryDefault": { "$type": "color", "$value": "{color.brand.500}" },
+      "primaryHover": { "$type": "color", "$value": "{color.brand.600}" },
+      "primaryActive": { "$type": "color", "$value": "{color.brand.700}" },
+      "primaryDisabled": { "$type": "color", "$value": "{color.neutral.200}" },
+      "secondaryDefault": { "$type": "color", "$value": "{color.neutral.100}" },
+      "secondaryHover": { "$type": "color", "$value": "{color.neutral.200}" },
+      "secondaryActive": { "$type": "color", "$value": "{color.neutral.300}" },
+      "ghostHover": { "$type": "color", "$value": "{color.alpha.hoverLight}" },
+      "ghostActive": { "$type": "color", "$value": "{color.alpha.pressedLight}" },
+      "dangerDefault": { "$type": "color", "$value": "{color.danger.500}" },
+      "dangerHover": { "$type": "color", "$value": "{color.danger.600}" }
+    }
+  },
+  "elevation": {
+    "card": { "$type": "shadow", "$value": "{shadow.sm}" },
+    "floating": { "$type": "shadow", "$value": "{shadow.md}" },
+    "modal": { "$type": "shadow", "$value": "{shadow.lg}" }
+  }
+}

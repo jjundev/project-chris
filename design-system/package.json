@@ -1,0 +1,12 @@
+{
+  "name": "@project-chris/design-system",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Original B2C mobile-first design tokens and UI/UX guidelines inspired by Simplicity and user-centric UX principles.",
+  "scripts": {
+    "build": "node scripts/build-tokens.mjs",
+    "verify": "node scripts/verify-tokens.mjs",
+    "check": "node scripts/build-tokens.mjs && node scripts/verify-tokens.mjs"
+  }
+}

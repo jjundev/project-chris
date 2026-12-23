@@ -1,0 +1,57 @@
+{
+  "$description": "Tier 2 Semantic Tokens — Dark Theme (100% key parity with semantic.light)",
+  "color": {
+    "bg": {
+      "canvas": { "$type": "color", "$value": "{color.neutral.950}", "$description": "Primary dark page background" },
+      "subtle": { "$type": "color", "$value": "{color.neutral.850}", "$description": "Secondary dark section background" },
+      "muted": { "$type": "color", "$value": "{color.neutral.800}", "$description": "Dark input fill or recessed container" },
+      "elevated": { "$type": "color", "$value": "{color.neutral.800}", "$description": "Elevated card, dialog, bottom-sheet surface" },
+      "inverse": { "$type": "color", "$value": "{color.neutral.100}", "$description": "High-contrast toast / light tooltip surface" },
+      "brandSubtle": { "$type": "color", "$value": "{color.brand.900}", "$description": "Brand tinted highlight surface in dark mode" },
+      "successSubtle": { "$type": "color", "$value": "{color.success.900}" },
+      "warningSubtle": { "$type": "color", "$value": "{color.warning.900}" },
+      "dangerSubtle": { "$type": "color", "$value": "{color.danger.900}" },
+      "infoSubtle": { "$type": "color", "$value": "{color.info.900}" },
+      "scrim": { "$type": "color", "$value": "{color.alpha.scrimDark}" }
+    },
+    "fg": {
+      "primary": { "$type": "color", "$value": "{color.neutral.50}", "$description": "Headings and primary body copy in dark mode" },
+      "secondary": { "$type": "color", "$value": "{color.neutral.300}", "$description": "Supporting descriptions and labels in dark mode" },
+      "tertiary": { "$type": "color", "$value": "{color.neutral.400}", "$description": "Captions, timestamps, placeholders (AA compliant)" },
+      "disabled": { "$type": "color", "$value": "{color.neutral.500}", "$description": "Inactive control text in dark mode" },
+      "inverse": { "$type": "color", "$value": "{color.neutral.950}", "$description": "Text on bg.inverse light surface" },
+      "onBrand": { "$type": "color", "$value": "{color.neutral.0}", "$description": "Text on primary brand buttons" },
+      "onDanger": { "$type": "color", "$value": "{color.neutral.0}", "$description": "Text on danger buttons" },
+      "brand": { "$type": "color", "$value": "{color.brand.300}", "$description": "Inline links and active tab text in dark mode" },
+      "success": { "$type": "color", "$value": "{color.success.400}" },
+      "warning": { "$type": "color", "$value": "{color.warning.400}" },
+      "danger": { "$type": "color", "$value": "{color.danger.400}" },
+      "info": { "$type": "color", "$value": "{color.info.400}" }
+    },
+    "border": {
+      "subtle": { "$type": "color", "$value": "{color.neutral.800}", "$description": "Hairline dark list divider" },
+      "default": { "$type": "color", "$value": "{color.neutral.700}", "$description": "Card and input default dark outline" },
+      "strong": { "$type": "color", "$value": "{color.neutral.600}", "$description": "Hover border in dark mode" },
+      "focus": { "$type": "color", "$value": "{color.brand.300}", "$description": "Keyboard focus ring in dark mode" },
+      "danger": { "$type": "color", "$value": "{color.danger.400}", "$description": "Validation error outline in dark mode" }
+    },
+    "interactive": {
+      "primaryDefault": { "$type": "color", "$value": "{color.brand.400}" },
+      "primaryHover": { "$type": "color", "$value": "{color.brand.500}" },
+      "primaryActive": { "$type": "color", "$value": "{color.brand.600}" },
+      "primaryDisabled": { "$type": "color", "$value": "{color.neutral.700}" },
+      "secondaryDefault": { "$type": "color", "$value": "{color.neutral.800}" },
+      "secondaryHover": { "$type": "color", "$value": "{color.neutral.700}" },
+      "secondaryActive": { "$type": "color", "$value": "{color.neutral.600}" },
+      "ghostHover": { "$type": "color", "$value": "{color.alpha.hoverDark}" },
+      "ghostActive": { "$type": "color", "$value": "{color.alpha.pressedDark}" },
+      "dangerDefault": { "$type": "color", "$value": "{color.danger.500}" },
+      "dangerHover": { "$type": "color", "$value": "{color.danger.600}" }
+    }
+  },
+  "elevation": {
+    "card": { "$type": "shadow", "$value": "{shadow.darkSm}" },
+    "floating": { "$type": "shadow", "$value": "{shadow.darkMd}" },
+    "modal": { "$type": "shadow", "$value": "{shadow.darkLg}" }
+  }
+}
