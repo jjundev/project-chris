@@ -86,6 +86,19 @@
   min-width: 0;
 }
 
+.act-notice-subtle {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1-5);
+  padding: 0 var(--ds-space-1);
+  color: var(--ds-color-fg-tertiary);
+}
+
+.act-notice-subtle-icon {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
 .act-kpi-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

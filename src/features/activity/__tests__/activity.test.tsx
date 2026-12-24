@@ -305,12 +305,12 @@ describe('Subagent D — Activity, Analytics, Ledgers, Health & Logs', () => {
     // Guest does NOT see [기준 원금 편집]
     expect(screen.queryByRole('button', { name: /기준 원금 편집/ })).not.toBeInTheDocument();
 
-    // Switch to 존리커버리 tab -> truncated warning banner shown
+    // Switch to 존리커버리 tab -> subtle truncated notice shown
     fireEvent.click(screen.getByRole('tab', { name: '존리커버리' }));
 
     await waitFor(() => {
       expect(
-        screen.getByText('최근 기록 일부만 집계되었어요 (상한 도달)'),
+        screen.getByText('최근 체결 38건까지만 집계된 수치예요.'),
       ).toBeInTheDocument();
     });
   });

@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Activity,
-  AlertTriangle,
   BarChart3,
   Coins,
   FileText,
   History,
+  Info,
   Layers,
   ListOrdered,
   Pencil,
@@ -481,11 +481,13 @@ export function ActivityHubPage() {
           {tab !== 'all' && strategyData && (
             <div className="zr-stack-md">
               {strategyData.truncated && (
-                <div role="status" className="act-banner act-banner--warning">
-                  <div className="act-banner-body">
-                    <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-                    <p className="ds-type-caption1">최근 기록 일부만 집계되었어요 (상한 도달)</p>
-                  </div>
+                <div role="status" className="act-notice-subtle">
+                  <Info size={14} className="act-notice-subtle-icon" aria-hidden="true" />
+                  <p className="ds-type-caption2">
+                    {strategyData.fills.length > 0
+                      ? `최근 체결 ${strategyData.fills.length}건까지만 집계된 수치예요.`
+                      : '최근 기록 일부만 집계된 수치예요.'}
+                  </p>
                 </div>
               )}
 
