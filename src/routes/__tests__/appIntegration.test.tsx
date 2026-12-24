@@ -99,7 +99,7 @@ describe('Phase 3 full routed app integration', () => {
     fireEvent.click(screen.getByText('BTC'));
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /전략/ })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: '전략' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /변곡점/ })).toBeInTheDocument();
     });
 

@@ -5,6 +5,10 @@ export type { OrderbookViewProps } from './OrderbookView';
 export {
   calcDivergencePct,
   computeOrderbookLevels,
+  computePeriodDelta,
+  computeTooltipSide,
+  findVisibleHighLow,
+  formatCompactVolume,
   groupFillMarkersByCandle,
   layoutNonOverlappingBadges,
   resolveChartThemeColors,
@@ -15,5 +19,8 @@ export type {
   ComputedOrderbook,
   ComputedOrderbookRow,
   GroupedFillMarker,
+  PeriodDeltaResult,
   PositionedBadge,
+  TooltipPlacement,
+  VisibleHighLow,
 } from './chartMath';

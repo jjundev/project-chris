@@ -13,11 +13,15 @@ import { STORAGE_KEYS } from '@/core/storage/storageKeys';
 import type { CandleBar, FillRecord } from '@/types/domain';
 
 const chartTestBridge: {
-  clickListener: ((param: { time?: number; point?: { x: number; y: number } }) => void) | null;
+  crosshairMoveListener:
+    | ((param: { time?: number; point?: { x: number; y: number } }) => void)
+    | null;
   lastCandles: Array<{ time: number }>;
+  volumeApplyOptions: ReturnType<typeof vi.fn> | null;
 } = {
-  clickListener: null,
+  crosshairMoveListener: null,
   lastCandles: [],
+  volumeApplyOptions: null,
 };
 
 vi.mock('lightweight-charts', async (importOriginal) => {
@@ -25,41 +29,60 @@ vi.mock('lightweight-charts', async (importOriginal) => {
   return {
     ...actual,
     createChart: vi.fn(() => {
-      const series = {
-        setData: vi.fn((data: Array<{ time: number }>) => {
-          chartTestBridge.lastCandles = data;
-        }),
-        update: vi.fn(),
-        setMarkers: vi.fn(),
-        createPriceLine: vi.fn(() => ({})),
-        removePriceLine: vi.fn(),
-        priceToCoordinate: vi.fn(() => 100),
-        applyOptions: vi.fn(),
+      const makeSeries = (recordCandles = false) => {
+        const applyOptions = vi.fn();
+        return {
+          setData: vi.fn((data: Array<{ time: number }>) => {
+            if (recordCandles) {
+              chartTestBridge.lastCandles = data;
+            }
+          }),
+          update: vi.fn(),
+          setMarkers: vi.fn(),
+          createPriceLine: vi.fn(() => ({})),
+          removePriceLine: vi.fn(),
+          priceToCoordinate: vi.fn(() => 100),
+          priceScale: vi.fn(() => ({ applyOptions: vi.fn() })),
+          applyOptions,
+        };
       };
+      const candleSeries = makeSeries(true);
+      const lineSeries = makeSeries(false);
+      const volumeSeries = makeSeries(false);
+      chartTestBridge.volumeApplyOptions = volumeSeries.applyOptions;
+
       return {
-        addCandlestickSeries: vi.fn(() => series),
+        addCandlestickSeries: vi.fn(() => candleSeries),
+        addLineSeries: vi.fn(() => lineSeries),
+        addHistogramSeries: vi.fn(() => volumeSeries),
         applyOptions: vi.fn(),
         priceScale: vi.fn(() => ({ applyOptions: vi.fn() })),
         timeScale: vi.fn(() => ({
           subscribeVisibleLogicalRangeChange: vi.fn(),
           unsubscribeVisibleLogicalRangeChange: vi.fn(),
           timeToCoordinate: vi.fn(() => 180),
+          getVisibleRange: vi.fn(() => null),
           scrollToRealTime: vi.fn(),
         })),
-        subscribeClick: vi.fn((cb: typeof chartTestBridge.clickListener) => {
-          chartTestBridge.clickListener = cb;
+        subscribeCrosshairMove: vi.fn((cb: typeof chartTestBridge.crosshairMoveListener) => {
+          chartTestBridge.crosshairMoveListener = cb;
         }),
-        unsubscribeClick: vi.fn(() => {
-          chartTestBridge.clickListener = null;
+        unsubscribeCrosshairMove: vi.fn(() => {
+          chartTestBridge.crosshairMoveListener = null;
         }),
         remove: vi.fn(),
       };
     }),
   };
 });
+
 import {
   calcDivergencePct,
   computeOrderbookLevels,
+  computePeriodDelta,
+  computeTooltipSide,
+  findVisibleHighLow,
+  formatCompactVolume,
   groupFillMarkersByCandle,
   layoutNonOverlappingBadges,
   OrderbookView,
@@ -132,11 +155,11 @@ describe('chartMath pure algorithms', () => {
     });
 
     const fills: FillRecord[] = [
-      makeFill('f-before', 'LONG', 500), // before first candle -> ignored
-      makeFill('f1', 'LONG', 1100), // bucket 1000
-      makeFill('f2', 'LONG', 1500), // bucket 1000 -> L2
-      makeFill('f3', 'SHORT', 1200), // bucket 1000 -> S
-      makeFill('f4', 'LONG', 2900), // bucket 2800 -> L
+      makeFill('f-before', 'LONG', 500),
+      makeFill('f1', 'LONG', 1100),
+      makeFill('f2', 'LONG', 1500),
+      makeFill('f3', 'SHORT', 1200),
+      makeFill('f4', 'LONG', 2900),
     ];
 
     const grouped = groupFillMarkersByCandle(candles, fills);
@@ -159,21 +182,47 @@ describe('chartMath pure algorithms', () => {
     ];
 
     const ob = computeOrderbookLevels(asks, bids, 20);
-    // Asks reversed: highest price at index 0, best ask at last index
     expect(ob.asks.map((r) => r.price)).toEqual(['101.50', '101.00', '100.50']);
-    // Cumulative from best ask (100.50: 1.1 -> 101.00: 3.3 -> 101.50: 3.6)
     expect(ob.asks.map((r) => r.cumulative)).toEqual(['3.6', '3.3', '1.1']);
-
-    // Bids descending: best bid at index 0
     expect(ob.bids.map((r) => r.price)).toEqual(['100.00', '99.50']);
     expect(ob.bids.map((r) => r.cumulative)).toEqual(['1.5', '4']);
 
     expect(ob.spread).toBe('0.5');
     expect(calcDivergencePct('105', '100')?.toFixed(2)).toBe('5.00');
   });
+
+  it('computes period delta, visible high/low, tooltip side flip, and compact volume', () => {
+    const candles: CandleBar[] = [
+      { time: 1000, open: 100, high: 104, low: 98, close: 102, volume: 120 },
+      { time: 2000, open: 102, high: 115, low: 101, close: 110, volume: 25000 },
+      { time: 3000, open: 110, high: 112, low: 92, close: 95, volume: 125_000_000 },
+    ];
+
+    const delta = computePeriodDelta(candles, '108');
+    expect(delta?.direction).toBe('up');
+    expect(delta?.delta.toFixed(2)).toBe('8.00');
+    expect(delta?.deltaPct.toFixed(2)).toBe('8.00');
+
+    const hlAll = findVisibleHighLow(candles, null, null);
+    expect(hlAll?.highBar.time).toBe(2000);
+    expect(hlAll?.lowBar.time).toBe(3000);
+
+    const hlSlice = findVisibleHighLow(candles, 1000, 2000);
+    expect(hlSlice?.highBar.time).toBe(2000);
+    expect(hlSlice?.lowBar.time).toBe(1000);
+
+    // Right half crosshair -> card flips to left; left half crosshair -> card flips to right
+    expect(computeTooltipSide(280, 360, 176)).toMatchObject({ side: 'left' });
+    expect(computeTooltipSide(80, 360, 176)).toMatchObject({ side: 'right' });
+
+    expect(formatCompactVolume(125_000_000)).toBe('1.25억');
+    expect(formatCompactVolume(25_400)).toBe('2.54만');
+    expect(formatCompactVolume(842.5)).toBe('842.5');
+    expect(formatCompactVolume(undefined)).toBe('-');
+  });
 });
 
-describe('OrderbookView & SymbolDetailPage (S2-2, S2-2b, S2-3)', () => {
+describe('OrderbookView & SymbolDetailPage (Toss Chart Redesign)', () => {
   beforeEach(() => {
     window.localStorage.clear();
     resetMockServer();
@@ -238,14 +287,12 @@ describe('OrderbookView & SymbolDetailPage (S2-2, S2-2b, S2-3)', () => {
       expect(rows.length).toBeGreaterThanOrEqual(2);
     });
     const askRows = askList.querySelectorAll('[role="listitem"]');
-    // First rendered ask price should be strictly higher than last rendered ask price (best ask)
     const firstPrice = Number(askRows[0].textContent?.split('.')[0].replace(/[^\d]/g, ''));
     const lastPrice = Number(
       askRows[askRows.length - 1].textContent?.split('.')[0].replace(/[^\d]/g, ''),
     );
     expect(firstPrice).toBeGreaterThan(lastPrice);
 
-    // Explicit column alignment classes and transform-based depth bar
     expect(askRows[0].querySelector('.zr-orderbook-col-price')).toBeInTheDocument();
     expect(askRows[0].querySelector('.zr-orderbook-col-qty')).toBeInTheDocument();
     expect(askRows[0].querySelector('.zr-orderbook-col-cum')).toBeInTheDocument();
@@ -253,9 +300,21 @@ describe('OrderbookView & SymbolDetailPage (S2-2, S2-2b, S2-3)', () => {
     expect(depthEl?.style.transform).toMatch(/^scaleX\(/);
   });
 
-  it('renders 2x3 strategy level summary strip, label toggle, and hides TopBar sticky price at top', async () => {
+  it('renders Toss Hero header, period delta, underline tabs, 2x3 level strip, and detailed chart toggle', async () => {
     renderSymbolDetail('/markets/BTCUSDT');
 
+    // Hero displays Korean subtitle, ticker badge, and period delta
+    const deltaEl = await screen.findByTestId('hero-period-delta');
+    expect(deltaEl).toHaveTextContent('15m 구간 기준');
+    expect(screen.queryByTestId('topbar-sticky-price')).not.toBeInTheDocument();
+
+    // 4 underline tabs in bot-priority order
+    expect(screen.getByRole('tab', { name: '차트' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: '전략' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '호가' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '체결' })).toBeInTheDocument();
+
+    // 2x3 strategy level summary strip remains visible under chart tab
     const strip = await screen.findByTestId('strategy-level-strip');
     expect(strip).toHaveTextContent('롱 익절');
     expect(strip).toHaveTextContent('숏 익절');
@@ -264,20 +323,47 @@ describe('OrderbookView & SymbolDetailPage (S2-2, S2-2b, S2-3)', () => {
     expect(strip).toHaveTextContent('롱 평단');
     expect(strip).toHaveTextContent('숏 평단');
 
-    // Hero price is visible at top, so sticky TopBar price is NOT duplicated
-    expect(screen.queryByTestId('topbar-sticky-price')).not.toBeInTheDocument();
+    // Detailed chart is OFF by default; turning it ON reveals label & view controls
+    const detailedBtn = screen.getByTestId('toggle-detailed-chart');
+    expect(detailedBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByTestId('detailed-chart-controls')).not.toBeInTheDocument();
 
-    // Label toggle switches between 라벨 숨기기 and 라벨 보기
-    const toggleBtn = screen.getByRole('button', { name: '라벨 숨기기' });
-    expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(toggleBtn);
+    fireEvent.click(detailedBtn);
+    expect(detailedBtn).toHaveAttribute('aria-pressed', 'true');
+    const labelToggle = await screen.findByRole('button', { name: '라벨 숨기기' });
+    expect(labelToggle).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(labelToggle);
     expect(screen.getByRole('button', { name: '라벨 보기' })).toHaveAttribute(
       'aria-pressed',
       'false',
     );
   });
 
-  it('navigates to /settings/strategy when split_strategies is true (never calling PUT /settings)', async () => {
+  it('toggles Candlestick <-> Line mode and persists chart view settings in localStorage', async () => {
+    const { unmount } = renderSymbolDetail('/markets/BTCUSDT');
+
+    const typeToggle = await screen.findByTestId('toggle-chart-type');
+    expect(typeToggle).toHaveAttribute('aria-pressed', 'false');
+    expect(typeToggle).toHaveAttribute('aria-label', '라인 차트로 전환');
+
+    fireEvent.click(typeToggle);
+    expect(typeToggle).toHaveAttribute('aria-pressed', 'true');
+    expect(typeToggle).toHaveAttribute('aria-label', '캔들 차트로 전환');
+
+    fireEvent.click(screen.getByTestId('toggle-detailed-chart'));
+
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEYS.TRADING_CHART_VIEW) || '{}');
+    expect(saved).toEqual({ chartType: 'line', detailedChart: true });
+
+    unmount();
+
+    // Re-mounting restores persisted line + detailed state
+    renderSymbolDetail('/markets/ETHUSDT');
+    expect(await screen.findByTestId('toggle-chart-type')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('toggle-detailed-chart')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('navigates to /settings/strategy from Strategy tab when split_strategies is true (never calling PUT /settings)', async () => {
     const putSettingsSpy = vi.fn();
     const spyingTransport: FetchTransport = async (input, init) => {
       const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
@@ -291,15 +377,10 @@ describe('OrderbookView & SymbolDetailPage (S2-2, S2-2b, S2-3)', () => {
     renderSymbolDetail('/markets/BTCUSDT');
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: '전략 요약' })).toBeInTheDocument();
-    });
-
-    // Wait for binance demo dashboard (split_strategies: true) to load
-    await waitFor(() => {
       expect(screen.getByText(/롱 \$95,800/)).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: '전략 요약' }));
+    fireEvent.click(screen.getByRole('tab', { name: '전략' }));
 
     const editBtn = await screen.findByRole('button', { name: '전략 설정 수정하기' });
     fireEvent.click(editBtn);
@@ -310,7 +391,23 @@ describe('OrderbookView & SymbolDetailPage (S2-2, S2-2b, S2-3)', () => {
     expect(putSettingsSpy).not.toHaveBeenCalled();
   });
 
-  it('renders S2-2b Strategy Summary strictly read-only for Guest role', async () => {
+  it('switches to Orderbook and Fills inline tabs cleanly', async () => {
+    renderSymbolDetail('/markets/BTCUSDT');
+
+    fireEvent.click(screen.getByRole('tab', { name: '호가' }));
+    expect(await screen.findByTestId('symbol-orderbook-panel')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: '체결' }));
+    const fillsPanel = await screen.findByTestId('symbol-fills-panel');
+    expect(fillsPanel).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '전체 체결 내역 보기' }));
+    await waitFor(() => {
+      expect(screen.getByText('FILLS_ROUTE')).toBeInTheDocument();
+    });
+  });
+
+  it('renders Strategy tab strictly read-only for Guest role', async () => {
     setMockSession({
       role: 'guest',
       username: 'viewer',
@@ -324,10 +421,9 @@ describe('OrderbookView & SymbolDetailPage (S2-2, S2-2b, S2-3)', () => {
       expect(screen.getByText(/롱 \$95,800/)).toBeInTheDocument();
     });
 
-    // Favorite toggle hidden for Guest
     expect(screen.queryByRole('button', { name: /즐겨찾기/ })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '전략 요약' }));
+    fireEvent.click(screen.getByRole('tab', { name: '전략' }));
 
     await waitFor(() => {
       expect(screen.getByText(/1~3차 마틴게일 투입 미리보기/)).toBeInTheDocument();
@@ -337,10 +433,10 @@ describe('OrderbookView & SymbolDetailPage (S2-2, S2-2b, S2-3)', () => {
     expect(screen.queryByRole('button', { name: /전략 설정 저장하기/ })).not.toBeInTheDocument();
   });
 
-  it('opens trading chart helper bubble on candle click when enabled and stays hidden when disabled', async () => {
+  it('shows auto-flipping Toss scrub OHLCV tooltip on crosshair move when enabled and hides when disabled', async () => {
     const origResizeObserver = window.ResizeObserver;
     const origGetContext = HTMLCanvasElement.prototype.getContext;
-    chartTestBridge.clickListener = null;
+    chartTestBridge.crosshairMoveListener = null;
     chartTestBridge.lastCandles = [];
 
     window.ResizeObserver = class {
@@ -358,51 +454,63 @@ describe('OrderbookView & SymbolDetailPage (S2-2, S2-2b, S2-3)', () => {
         csrf: 'guest-csrf',
       });
 
-      // 1) Enabled (default): clicking a candle shows helper bubble with OHLC
       const { unmount } = renderSymbolDetail('/markets/BTCUSDT');
 
       await waitFor(() => {
-        expect(chartTestBridge.clickListener).not.toBeNull();
+        expect(chartTestBridge.crosshairMoveListener).not.toBeNull();
         expect(chartTestBridge.lastCandles.length).toBeGreaterThan(0);
       });
 
       const targetTime = chartTestBridge.lastCandles[chartTestBridge.lastCandles.length - 1].time;
+
+      // Scrub on right side -> card renders on left side
       act(() => {
-        chartTestBridge.clickListener?.({ time: targetTime, point: { x: 180, y: 120 } });
+        chartTestBridge.crosshairMoveListener?.({ time: targetTime, point: { x: 280, y: 120 } });
       });
 
-      const bubble = await screen.findByTestId('trading-chart-helper-bubble');
-      expect(bubble).toHaveTextContent('KST');
-      expect(bubble).toHaveTextContent('종');
+      const tooltip = await screen.findByTestId('trading-chart-scrub-tooltip');
+      expect(tooltip).toHaveAttribute('data-side', 'left');
+      expect(tooltip).toHaveTextContent('시작');
+      expect(tooltip).toHaveTextContent('마지막');
+      expect(tooltip).toHaveTextContent('거래량');
+      expect(tooltip).toHaveTextContent('등락률');
 
-      // Closing via close button hides bubble
-      fireEvent.click(screen.getByRole('button', { name: '말풍선 닫기' }));
-      expect(screen.queryByTestId('trading-chart-helper-bubble')).not.toBeInTheDocument();
+      // Scrub on left side -> card flips to right side
+      act(() => {
+        chartTestBridge.crosshairMoveListener?.({ time: targetTime, point: { x: 60, y: 120 } });
+      });
+      expect(screen.getByTestId('trading-chart-scrub-tooltip')).toHaveAttribute('data-side', 'right');
+
+      // Leaving chart clears tooltip
+      act(() => {
+        chartTestBridge.crosshairMoveListener?.({ time: undefined, point: undefined });
+      });
+      expect(screen.queryByTestId('trading-chart-scrub-tooltip')).not.toBeInTheDocument();
 
       unmount();
 
-      // 2) Disabled via preferences: clicking a candle keeps bubble hidden
+      // Disabled via preferences: scrub stays hidden
       window.localStorage.setItem(
         STORAGE_KEYS.UI_PREFERENCES,
         JSON.stringify({ chartHelperEnabled: false }),
       );
-      chartTestBridge.clickListener = null;
+      chartTestBridge.crosshairMoveListener = null;
       chartTestBridge.lastCandles = [];
 
       renderSymbolDetail('/markets/BTCUSDT');
       await waitFor(() => {
-        expect(chartTestBridge.clickListener).not.toBeNull();
+        expect(chartTestBridge.crosshairMoveListener).not.toBeNull();
         expect(chartTestBridge.lastCandles.length).toBeGreaterThan(0);
       });
 
       act(() => {
-        chartTestBridge.clickListener?.({
+        chartTestBridge.crosshairMoveListener?.({
           time: chartTestBridge.lastCandles[chartTestBridge.lastCandles.length - 1].time,
           point: { x: 180, y: 120 },
         });
       });
 
-      expect(screen.queryByTestId('trading-chart-helper-bubble')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('trading-chart-scrub-tooltip')).not.toBeInTheDocument();
     } finally {
       window.ResizeObserver = origResizeObserver;
       HTMLCanvasElement.prototype.getContext = origGetContext;

@@ -9,6 +9,7 @@ export const STORAGE_KEYS = {
   INFLECTION_FAVORITES_GLOBAL: 'zr_inflection_favorites_v1:global',
   INFLECTION_SELECTED_GLOBAL: 'zr_inflection_selected_v1:global',
   UI_PREFERENCES: 'zr_ui_preferences_v1',
+  TRADING_CHART_VIEW: 'zr_trading_chart_view_v1',
   strategyConfig: (exchange: ExchangeId, mode: TradingMode, accountId?: string | null) =>
     `zr_strategy_config_v3:${exchange}:${mode}:${accountId || 'public'}`,
   basePrincipal: (accountId?: string | null) =>
@@ -76,6 +77,28 @@ export function writeJsonStorage<T>(key: string, value: T): void {
   } catch {
     // ignore
   }
+}
+
+export type TradingChartType = 'candle' | 'line';
+
+export interface StoredTradingChartView {
+  chartType: TradingChartType;
+  detailedChart: boolean;
+}
+
+export function readStoredTradingChartView(): StoredTradingChartView {
+  const raw = readJsonStorage<Partial<StoredTradingChartView> | null>(
+    STORAGE_KEYS.TRADING_CHART_VIEW,
+    null,
+  );
+  return {
+    chartType: raw?.chartType === 'line' ? 'line' : 'candle',
+    detailedChart: raw?.detailedChart === true,
+  };
+}
+
+export function writeStoredTradingChartView(view: StoredTradingChartView): void {
+  writeJsonStorage(STORAGE_KEYS.TRADING_CHART_VIEW, view);
 }
 
 /**

@@ -1,4 +1,4 @@
-import type { CandleBar, FillRecord } from '@/types/domain';
+import type { CandleBar, CandleInterval, FillRecord } from '@/types/domain';
 import type { PivotPoint } from '@/features/inflection/pivotDetector';
 import { formatPercent, isValidNumeric, toDec } from '@/core/math/decimal';
 import { calcDivergencePct, groupFillMarkersByCandle } from './chartMath';
@@ -12,10 +12,12 @@ export interface StrategyLineInspectInput {
 export interface TradingCandleInspection {
   time: number;
   kstLabel: string;
+  dateLabel: string;
   open: number;
   high: number;
   low: number;
   close: number;
+  volume: number | null;
   changePct: number | null;
   fills: FillRecord[];
   nearestLevel: {
@@ -66,6 +68,28 @@ export function formatCandleTimeKst(epochSec: number): string {
   return `${month}-${day} ${hours}:${mins} KST`;
 }
 
+/**
+ * Toss-style KST date/time header for floating OHLCV scrub card:
+ * - Daily/weekly/monthly -> `YYYY.MM.DD`
+ * - Intraday -> `YYYY.MM.DD HH:mm`
+ */
+export function formatCandleDateLabelKst(
+  epochSec: number,
+  interval?: CandleInterval,
+): string {
+  if (!Number.isFinite(epochSec)) return '-';
+  const d = new Date((epochSec + KST_OFFSET_SEC) * 1000);
+  const yyyy = d.getUTCFullYear();
+  const mm = pad2(d.getUTCMonth() + 1);
+  const dd = pad2(d.getUTCDate());
+  if (interval === '1d' || interval === '1w' || interval === '1M') {
+    return `${yyyy}.${mm}.${dd}`;
+  }
+  const hh = pad2(d.getUTCHours());
+  const mins = pad2(d.getUTCMinutes());
+  return `${yyyy}.${mm}.${dd} ${hh}:${mins}`;
+}
+
 function findExactCandleIndex(candles: readonly CandleBar[], targetTime: number): number {
   let lo = 0;
   let hi = candles.length - 1;
@@ -111,6 +135,7 @@ export function buildTradingCandleInspection(
   candles: readonly CandleBar[],
   fills: readonly FillRecord[],
   strategyLines: readonly StrategyLineInspectInput[],
+  interval?: CandleInterval,
 ): TradingCandleInspection | null {
   if (!Number.isFinite(clickedTime) || candles.length === 0) return null;
 
@@ -154,10 +179,12 @@ export function buildTradingCandleInspection(
   return {
     time: bar.time,
     kstLabel: formatCandleTimeKst(bar.time),
+    dateLabel: formatCandleDateLabelKst(bar.time, interval),
     open: bar.open,
     high: bar.high,
     low: bar.low,
     close: bar.close,
+    volume: bar.volume !== undefined && Number.isFinite(bar.volume) ? bar.volume : null,
     changePct,
     fills: matchedFills,
     nearestLevel,

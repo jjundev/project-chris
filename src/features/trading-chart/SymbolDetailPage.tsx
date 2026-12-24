@@ -1,7 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  CandlestickChart,
+  Circle,
+  CircleCheck,
+  RotateCcw,
+  TrendingUp,
+} from 'lucide-react';
+import {
   ColorType,
+  CrosshairMode,
   createChart,
   LineStyle,
   type AutoscaleInfo,
@@ -12,11 +20,6 @@ import {
   type SeriesMarker,
   type UTCTimestamp,
 } from 'lightweight-charts';
-import {
-  BookOpen,
-  History,
-  SlidersHorizontal,
-} from 'lucide-react';
 import type {
   CandleBar,
   CandleInterval,
@@ -28,21 +31,18 @@ import type {
 } from '@/types/domain';
 import {
   Badge,
-  BottomSheet,
   BrandStarIcon,
   Button,
-  Card,
-  ChartHelperBubble,
-  EmptyState,
   InflectionWaveIcon,
   NavigatingError,
   RollingNumber,
   Skeleton,
   SkeletonStatus,
   SymbolBadge,
-  TextField,
+  Tab,
   TopBar,
   useToast,
+  type TabItem,
 } from '@/components/ui';
 import { useTheme } from '@/app/ThemeProvider';
 import { useAuth } from '@/core/auth/AuthContext';
@@ -51,6 +51,11 @@ import { useMarks } from '@/core/realtime/MarksContext';
 import { useUserPreferences } from '@/core/preferences/UserPreferencesContext';
 import { triggerFeedback } from '@/core/feedback/feedback';
 import { subscribeMarketWs } from '@/core/realtime/wsManager';
+import {
+  readStoredTradingChartView,
+  writeStoredTradingChartView,
+  type TradingChartType,
+} from '@/core/storage/storageKeys';
 import {
   calcLegUnrealizedPnl,
   calcMartingalePreview,
@@ -61,22 +66,37 @@ import {
   formatQty,
   formatSignedUsdt,
   formatSymbolDisplay,
-  formatUsdt,
+  getPriceDecimals,
   isValidNumeric,
   toDec,
 } from '@/core/math/decimal';
+import { getMarketSubtitle } from '@/features/markets/marketCatalog';
 import {
   calcDivergencePct,
+  computePeriodDelta,
+  findVisibleHighLow,
   groupFillMarkersByCandle,
   layoutNonOverlappingBadges,
   resolveChartThemeColors,
 } from './chartMath';
-import { buildTradingCandleInspection, clampCaretX } from './chartHelperMath';
+import { buildTradingCandleInspection } from './chartHelperMath';
 import { OrderbookView } from './OrderbookView';
+import { TossScrubTooltip } from './TossScrubTooltip';
+import { SymbolStrategyPanel } from './SymbolStrategyPanel';
+import { SymbolFillsPanel } from './SymbolFillsPanel';
 import './tradingChart.css';
 
 const CHART_INTERVALS: readonly CandleInterval[] = ['1m', '5m', '15m', '1h', '4h', '1d'];
 const BADGE_MIN_GAP_PX = 22;
+
+type SymbolDetailTab = 'chart' | 'strategy' | 'orderbook' | 'fills';
+
+const SYMBOL_TABS: TabItem<SymbolDetailTab>[] = [
+  { value: 'chart', label: '차트' },
+  { value: 'strategy', label: '전략' },
+  { value: 'orderbook', label: '호가' },
+  { value: 'fills', label: '체결' },
+];
 
 interface StrategyLineDef {
   id: string;
@@ -96,6 +116,17 @@ interface ZoneBandRect {
 interface OverlayBadgeState extends StrategyLineDef {
   adjustedY: number;
   divergenceText: string;
+}
+
+interface HighLowLabelState {
+  high: { x: number; y: number; text: string } | null;
+  low: { x: number; y: number; text: string } | null;
+}
+
+interface ScrubState {
+  time: number;
+  x: number;
+  y: number | null;
 }
 
 interface CandleWsPayload {
@@ -135,21 +166,13 @@ export function SymbolDetailPage() {
   const { prefs } = useUserPreferences();
   const { showToast } = useToast();
 
-  // Chart helper speech-bubble inspection state
-  const [inspectedTime, setInspectedTime] = useState<number | null>(null);
-  const [helperCaretX, setHelperCaretX] = useState<number | null>(null);
-  const chartHelperEnabledRef = useRef(prefs.chartHelperEnabled);
-  chartHelperEnabledRef.current = prefs.chartHelperEnabled;
-  const inspectedTimeRef = useRef<number | null>(inspectedTime);
-  inspectedTimeRef.current = inspectedTime;
+  // Persisted chart view state (#13)
+  const initialChartView = useMemo(() => readStoredTradingChartView(), []);
+  const [chartType, setChartType] = useState<TradingChartType>(initialChartView.chartType);
+  const [detailedChart, setDetailedChart] = useState<boolean>(initialChartView.detailedChart);
+  const [isTypeCrossfading, setIsTypeCrossfading] = useState(false);
 
-  useEffect(() => {
-    if (!prefs.chartHelperEnabled) {
-      setInspectedTime(null);
-      setHelperCaretX(null);
-    }
-  }, [prefs.chartHelperEnabled]);
-
+  const [activeTab, setActiveTab] = useState<SymbolDetailTab>('chart');
   const [interval, setIntervalState] = useState<CandleInterval>('15m');
   const [fitAllLines, setFitAllLines] = useState(true);
   const [showLineLabels, setShowLineLabels] = useState(true);
@@ -164,9 +187,9 @@ export function SymbolDetailPage() {
   const [isFavorite, setIsFavorite] = useState(false);
   const [isInWatchlist, setIsInWatchlist] = useState(false);
 
-  // BottomSheets
-  const [isOrderbookOpen, setIsOrderbookOpen] = useState(false);
-  const [isStrategyOpen, setIsStrategyOpen] = useState(false);
+  // Scrubbing tooltip state
+  const [scrubState, setScrubState] = useState<ScrubState | null>(null);
+  const [chartSize, setChartSize] = useState({ width: 340, height: 340 });
 
   // Inline Zone edit state (when Admin && split_strategies === false)
   const [editUnits, setEditUnits] = useState('');
@@ -179,31 +202,70 @@ export function SymbolDetailPage() {
   // Overlay layout state
   const [overlayBadges, setOverlayBadges] = useState<OverlayBadgeState[]>([]);
   const [zoneBand, setZoneBand] = useState<ZoneBandRect | null>(null);
+  const [highLowLabels, setHighLowLabels] = useState<HighLowLabelState>({
+    high: null,
+    low: null,
+  });
 
   const heroPriceRef = useRef<HTMLDivElement | null>(null);
   const chartHostRef = useRef<HTMLDivElement | null>(null);
   const chartApiRef = useRef<IChartApi | null>(null);
-  const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const lineSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
+  const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
   const priceLinesRef = useRef<IPriceLine[]>([]);
+  const highlightedVolTimeRef = useRef<number | null>(null);
+
   const fitAllLinesRef = useRef(fitAllLines);
+  const detailedChartRef = useRef(detailedChart);
+  const chartTypeRef = useRef(chartType);
   const strategyLinesRef = useRef<StrategyLineDef[]>([]);
+  const candlesRef = useRef<CandleBar[]>(candles);
+  const resolvedThemeRef = useRef(resolvedTheme);
+  const chartHelperEnabledRef = useRef(prefs.chartHelperEnabled);
   const candlesReqSeqRef = useRef(0);
   const prevSymbolRef = useRef(symbol);
 
   fitAllLinesRef.current = fitAllLines;
+  detailedChartRef.current = detailedChart;
+  chartTypeRef.current = chartType;
+  candlesRef.current = candles;
+  resolvedThemeRef.current = resolvedTheme;
+  chartHelperEnabledRef.current = prefs.chartHelperEnabled;
 
-  // Reset interval to 15m when :symbol changes
+  // Persist chartType and detailedChart changes
+  useEffect(() => {
+    writeStoredTradingChartView({ chartType, detailedChart });
+  }, [chartType, detailedChart]);
+
+  // Clear scrub tooltip immediately if chart helper preference is disabled
+  useEffect(() => {
+    if (!prefs.chartHelperEnabled) {
+      setScrubState(null);
+    }
+  }, [prefs.chartHelperEnabled]);
+
+  // Reset per-symbol state when :symbol changes
   useEffect(() => {
     if (prevSymbolRef.current !== symbol) {
       prevSymbolRef.current = symbol;
+      setActiveTab('chart');
       setIntervalState('15m');
       setCandles([]);
       setOverlayBadges([]);
       setZoneBand(null);
+      setHighLowLabels({ high: null, low: null });
+      setScrubState(null);
+      highlightedVolTimeRef.current = null;
     }
   }, [symbol]);
 
-  // Show compact price in TopBar only after the hero price strip scrolls out of view
+  useEffect(() => {
+    setScrubState(null);
+    highlightedVolTimeRef.current = null;
+  }, [symbol, interval]);
+
+  // Show compact symbol & price in TopBar only after the hero block scrolls out of view
   useEffect(() => {
     const target = heroPriceRef.current;
     if (!target || typeof IntersectionObserver === 'undefined') {
@@ -218,7 +280,7 @@ export function SymbolDetailPage() {
           setShowTopBarPrice(!entry.isIntersecting);
         }
       },
-      { threshold: 0, rootMargin: '-64px 0px 0px 0px' },
+      { threshold: 0, rootMargin: '-56px 0px 0px 0px' },
     );
     observer.observe(target);
     return () => {
@@ -226,13 +288,13 @@ export function SymbolDetailPage() {
     };
   }, [symbol]);
 
-  // Countdown tick while Strategy Summary Sheet is open
+  // Countdown tick while Strategy tab is active
   useEffect(() => {
-    if (!isStrategyOpen) return;
+    if (activeTab !== 'strategy') return;
     setNowMs(Date.now());
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
-  }, [isStrategyOpen]);
+  }, [activeTab]);
 
   // Fetch watchlist favorite status
   useEffect(() => {
@@ -355,9 +417,9 @@ export function SymbolDetailPage() {
           };
           if (!Number.isFinite(bar.close)) return;
 
-          if (seriesRef.current) {
+          if (candleSeriesRef.current) {
             try {
-              seriesRef.current.update({
+              candleSeriesRef.current.update({
                 time: bar.time as UTCTimestamp,
                 open: bar.open,
                 high: bar.high,
@@ -366,6 +428,37 @@ export function SymbolDetailPage() {
               });
             } catch {
               // ignore out-of-order live bar updates
+            }
+          }
+
+          if (lineSeriesRef.current) {
+            try {
+              lineSeriesRef.current.update({
+                time: bar.time as UTCTimestamp,
+                value: bar.close,
+              });
+            } catch {
+              // ignore
+            }
+          }
+
+          if (
+            volumeSeriesRef.current &&
+            bar.volume !== undefined &&
+            Number.isFinite(bar.volume)
+          ) {
+            try {
+              const colors = resolveChartThemeColors(resolvedThemeRef.current);
+              volumeSeriesRef.current.update({
+                time: bar.time as UTCTimestamp,
+                value: bar.volume,
+                color:
+                  highlightedVolTimeRef.current === bar.time
+                    ? colors.volumeActive
+                    : colors.volumeDefault,
+              });
+            } catch {
+              // ignore
             }
           }
 
@@ -399,6 +492,11 @@ export function SymbolDetailPage() {
         ? String(latestCandleClose)
         : null;
   const markFresh = isMarkFresh(liveMark);
+
+  const periodDelta = useMemo(
+    () => computePeriodDelta(candles, currentPriceStr),
+    [candles, currentPriceStr],
+  );
 
   const pairPosition = useMemo<PairPosition | null>(() => {
     if (!dashboard?.pair_positions) return null;
@@ -436,73 +534,202 @@ export function SymbolDetailPage() {
     return lines;
   }, [pairPosition]);
 
-  strategyLinesRef.current = strategyLines;
+  // In simple Toss view, show only entry average lines (analogous to "내 주식 평균");
+  // in detailed view, show all 6 strategy lines.
+  const activeStrategyLines = useMemo<StrategyLineDef[]>(() => {
+    if (detailedChart) return strategyLines;
+    return strategyLines.filter((line) => line.id === 'avg-long' || line.id === 'avg-short');
+  }, [detailedChart, strategyLines]);
 
-  // Project strategy lines into right-edge non-overlapping badges and zone shading band
+  strategyLinesRef.current = activeStrategyLines;
+
+  // Sync single highlighted volume bar without rewriting the full array (#16)
+  const syncHighlightedVolumeBar = useCallback((nextTime: number | null) => {
+    const volSeries = volumeSeriesRef.current;
+    if (!volSeries) return;
+    const prevTime = highlightedVolTimeRef.current;
+    if (prevTime === nextTime) return;
+    highlightedVolTimeRef.current = nextTime;
+
+    const colors = resolveChartThemeColors(resolvedThemeRef.current);
+    const list = candlesRef.current;
+
+    if (prevTime !== null) {
+      const prevBar = list.find((c) => c.time === prevTime);
+      if (prevBar && prevBar.volume !== undefined && Number.isFinite(prevBar.volume)) {
+        try {
+          volSeries.update({
+            time: prevBar.time as UTCTimestamp,
+            value: prevBar.volume,
+            color: colors.volumeDefault,
+          });
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    if (nextTime !== null) {
+      const nextBar = list.find((c) => c.time === nextTime);
+      if (nextBar && nextBar.volume !== undefined && Number.isFinite(nextBar.volume)) {
+        try {
+          volSeries.update({
+            time: nextBar.time as UTCTimestamp,
+            value: nextBar.volume,
+            color: colors.volumeActive,
+          });
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }, []);
+
+  // Project strategy lines, zone band, and visible-range 최고/최저 callouts
   const recomputeOverlay = useCallback(() => {
-    const series = seriesRef.current;
+    const chart = chartApiRef.current;
+    const activeSeries =
+      chartTypeRef.current === 'line' ? lineSeriesRef.current : candleSeriesRef.current;
     const host = chartHostRef.current;
     const lines = strategyLinesRef.current;
+    const currentCandles = candlesRef.current;
 
-    if (!series || !host || lines.length === 0) {
+    if (!chart || !activeSeries || !host) {
       setOverlayBadges([]);
       setZoneBand(null);
+      setHighLowLabels({ high: null, low: null });
       return;
     }
 
-    const height = host.clientHeight || 360;
-    const rawItems: Array<StrategyLineDef & { y: number }> = [];
+    const width = host.clientWidth || 340;
+    const height = host.clientHeight || 340;
+    setChartSize((prev) =>
+      prev.width === width && prev.height === height ? prev : { width, height },
+    );
 
-    for (const line of lines) {
-      const y = series.priceToCoordinate(line.price);
-      if (y !== null && Number.isFinite(y)) {
-        rawItems.push({ ...line, y });
+    // 1. Strategy badges
+    if (lines.length === 0) {
+      setOverlayBadges([]);
+      setZoneBand(null);
+    } else {
+      const rawItems: Array<StrategyLineDef & { y: number }> = [];
+      for (const line of lines) {
+        const y = activeSeries.priceToCoordinate(line.price);
+        if (y !== null && Number.isFinite(y)) {
+          rawItems.push({ ...line, y });
+        }
       }
-    }
 
-    const positioned = layoutNonOverlappingBadges(rawItems, BADGE_MIN_GAP_PX, height);
-    const nextBadges: OverlayBadgeState[] = positioned.map((item) => {
-      const div = calcDivergencePct(item.rawPrice, currentPriceStr);
-      return {
-        id: item.id,
-        label: item.label,
-        shortLabel: item.shortLabel,
-        price: item.price,
-        rawPrice: item.rawPrice,
-        tone: item.tone,
-        dashed: item.dashed,
-        adjustedY: item.adjustedY,
-        divergenceText: div ? formatPercent(div, 2, true) : '',
-      };
-    });
-    setOverlayBadges(nextBadges);
+      const positioned = layoutNonOverlappingBadges(rawItems, BADGE_MIN_GAP_PX, height);
+      const nextBadges: OverlayBadgeState[] = positioned.map((item) => {
+        const div = calcDivergencePct(item.rawPrice, currentPriceStr);
+        return {
+          id: item.id,
+          label: item.label,
+          shortLabel: item.shortLabel,
+          price: item.price,
+          rawPrice: item.rawPrice,
+          tone: item.tone,
+          dashed: item.dashed,
+          adjustedY: item.adjustedY,
+          divergenceText: div ? formatPercent(div, 2, true) : '',
+        };
+      });
+      setOverlayBadges(nextBadges);
 
-    // Zone Shading overlay: between long & short add (or entry) prices when rendered height >= 2px
-    const longBoundary =
-      lines.find((l) => l.id === 'add-long')?.price ??
-      lines.find((l) => l.id === 'avg-long')?.price;
-    const shortBoundary =
-      lines.find((l) => l.id === 'add-short')?.price ??
-      lines.find((l) => l.id === 'avg-short')?.price;
+      // Zone shading only in detailed view
+      if (detailedChartRef.current) {
+        const longBoundary =
+          lines.find((l) => l.id === 'add-long')?.price ??
+          lines.find((l) => l.id === 'avg-long')?.price;
+        const shortBoundary =
+          lines.find((l) => l.id === 'add-short')?.price ??
+          lines.find((l) => l.id === 'avg-short')?.price;
 
-    if (longBoundary !== undefined && shortBoundary !== undefined) {
-      const y1 = series.priceToCoordinate(longBoundary);
-      const y2 = series.priceToCoordinate(shortBoundary);
-      if (y1 !== null && y2 !== null && Math.abs(y1 - y2) >= 2) {
-        setZoneBand({
-          top: Math.min(y1, y2),
-          height: Math.abs(y1 - y2),
-        });
+        if (longBoundary !== undefined && shortBoundary !== undefined) {
+          const y1 = activeSeries.priceToCoordinate(longBoundary);
+          const y2 = activeSeries.priceToCoordinate(shortBoundary);
+          if (y1 !== null && y2 !== null && Math.abs(y1 - y2) >= 2) {
+            setZoneBand({
+              top: Math.min(y1, y2),
+              height: Math.abs(y1 - y2),
+            });
+          } else {
+            setZoneBand(null);
+          }
+        } else {
+          setZoneBand(null);
+        }
       } else {
         setZoneBand(null);
       }
-    } else {
-      setZoneBand(null);
     }
-  }, [currentPriceStr]);
 
-  // Mount & cleanly remount lightweight-charts instance ONLY when `symbol` changes
-  // (Interval changes preserve the chart instance and only swap series data!)
+    // 2. Visible-range 최고 / 최저 in-chart callouts (#10)
+    if (currentCandles.length < 2) {
+      setHighLowLabels({ high: null, low: null });
+      return;
+    }
+
+    let visibleFrom: number | null = null;
+    let visibleTo: number | null = null;
+    try {
+      const range =
+        typeof chart.timeScale().getVisibleRange === 'function'
+          ? chart.timeScale().getVisibleRange()
+          : null;
+      if (range && typeof range.from === 'number' && typeof range.to === 'number') {
+        visibleFrom = range.from;
+        visibleTo = range.to;
+      }
+    } catch {
+      // fallback to full loaded range
+    }
+
+    const hl = findVisibleHighLow(currentCandles, visibleFrom, visibleTo);
+    if (!hl) {
+      setHighLowLabels({ high: null, low: null });
+      return;
+    }
+
+    const rightSafeMargin = detailedChartRef.current ? 78 : 16;
+    const clampLabelX = (rawX: number) =>
+      Math.max(54, Math.min(Math.max(54, width - rightSafeMargin - 46), rawX));
+
+    let highLabel: HighLowLabelState['high'] = null;
+    let lowLabel: HighLowLabelState['low'] = null;
+
+    try {
+      const highPriceVal = chartTypeRef.current === 'line' ? hl.highBar.close : hl.highBar.high;
+      const highX = chart.timeScale().timeToCoordinate(hl.highBar.time as UTCTimestamp);
+      const highY = activeSeries.priceToCoordinate(highPriceVal);
+      if (highX !== null && highY !== null && Number.isFinite(highX) && Number.isFinite(highY)) {
+        highLabel = {
+          x: clampLabelX(highX),
+          y: Math.max(18, Math.min(height - 40, highY - 12)),
+          text: `최고 ${formatPrice(symbol, highPriceVal)}`,
+        };
+      }
+
+      const lowPriceVal = chartTypeRef.current === 'line' ? hl.lowBar.close : hl.lowBar.low;
+      const lowX = chart.timeScale().timeToCoordinate(hl.lowBar.time as UTCTimestamp);
+      const lowY = activeSeries.priceToCoordinate(lowPriceVal);
+      if (lowX !== null && lowY !== null && Number.isFinite(lowX) && Number.isFinite(lowY)) {
+        const bottomCap = chartTypeRef.current === 'candle' ? height - 34 : height - 20;
+        lowLabel = {
+          x: clampLabelX(lowX),
+          y: Math.max(36, Math.min(bottomCap, lowY + 6)),
+          text: `최저 ${formatPrice(symbol, lowPriceVal)}`,
+        };
+      }
+    } catch {
+      // ignore coordinate errors in headless environments
+    }
+
+    setHighLowLabels({ high: highLabel, low: lowLabel });
+  }, [currentPriceStr, symbol]);
+
+  // Mount & cleanly remount single lightweight-charts instance ONLY when `symbol` changes
   useEffect(() => {
     const container = chartHostRef.current;
     if (!container) return;
@@ -513,141 +740,206 @@ export function SymbolDetailPage() {
     }
 
     setChartFallback(false);
-    const colors = resolveChartThemeColors(resolvedTheme);
+    const colors = resolveChartThemeColors(resolvedThemeRef.current);
+    const isDetailed = detailedChartRef.current;
+    const isCandle = chartTypeRef.current === 'candle';
 
     let chart: IChartApi;
-    let series: ISeriesApi<'Candlestick'>;
+    let candleSeries: ISeriesApi<'Candlestick'>;
+    let lineSeries: ISeriesApi<'Line'>;
+    let volumeSeries: ISeriesApi<'Histogram'>;
 
     try {
       chart = createChart(container, {
         autoSize: true,
         layout: {
-          background: { type: ColorType.Solid, color: colors.background },
+          background: { type: ColorType.Solid, color: colors.canvasBackground },
           textColor: colors.textTertiary,
+          attributionLogo: false,
         },
         grid: {
-          vertLines: { color: colors.borderSubtle },
-          horzLines: { color: colors.borderSubtle },
+          vertLines: { visible: false },
+          horzLines: { visible: isDetailed, color: colors.borderSubtle },
         },
         rightPriceScale: {
+          visible: isDetailed,
+          borderVisible: false,
           borderColor: colors.borderStrong,
-          scaleMargins: { top: 0.12, bottom: 0.12 },
+          scaleMargins: { top: 0.14, bottom: isCandle ? 0.27 : 0.16 },
         },
         timeScale: {
+          visible: isDetailed,
+          borderVisible: false,
           borderColor: colors.borderStrong,
           timeVisible: true,
           secondsVisible: false,
           rightOffset: 6,
         },
         crosshair: {
-          vertLine: { color: colors.borderStrong },
-          horzLine: { color: colors.borderStrong },
+          mode: CrosshairMode.Normal,
+          vertLine: { visible: false, labelVisible: false },
+          horzLine: { visible: false, labelVisible: false },
         },
       });
 
-      series = chart.addCandlestickSeries({
+      const sharedAutoscale = (original: () => AutoscaleInfo | null) => {
+        const base = original();
+        if (
+          !detailedChartRef.current ||
+          !fitAllLinesRef.current ||
+          strategyLinesRef.current.length === 0
+        ) {
+          return base;
+        }
+        let minP = base?.priceRange?.minValue ?? Number.POSITIVE_INFINITY;
+        let maxP = base?.priceRange?.maxValue ?? Number.NEGATIVE_INFINITY;
+        for (const line of strategyLinesRef.current) {
+          if (line.price < minP) minP = line.price;
+          if (line.price > maxP) maxP = line.price;
+        }
+        if (!Number.isFinite(minP) || !Number.isFinite(maxP)) return base;
+        const pad = Math.max((maxP - minP) * 0.1, maxP * 0.0012);
+        return {
+          priceRange: {
+            minValue: minP - pad,
+            maxValue: maxP + pad,
+          },
+        };
+      };
+
+      candleSeries = chart.addCandlestickSeries({
+        visible: isCandle,
         upColor: colors.success,
         downColor: colors.danger,
         borderUpColor: colors.success,
         borderDownColor: colors.danger,
         wickUpColor: colors.success,
         wickDownColor: colors.danger,
+        priceLineVisible: isDetailed,
+        lastValueVisible: isDetailed,
         priceFormat: {
           type: 'custom',
           formatter: (price: number) => formatPrice(symbol, price),
         },
-        autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
-          const base = original();
-          if (!fitAllLinesRef.current || strategyLinesRef.current.length === 0) {
-            return base;
-          }
-          let minP = base?.priceRange?.minValue ?? Number.POSITIVE_INFINITY;
-          let maxP = base?.priceRange?.maxValue ?? Number.NEGATIVE_INFINITY;
-          for (const line of strategyLinesRef.current) {
-            if (line.price < minP) minP = line.price;
-            if (line.price > maxP) maxP = line.price;
-          }
-          if (!Number.isFinite(minP) || !Number.isFinite(maxP)) return base;
-          const pad = Math.max((maxP - minP) * 0.1, maxP * 0.0012);
-          return {
-            priceRange: {
-              minValue: minP - pad,
-              maxValue: maxP + pad,
-            },
-          };
-        },
+        autoscaleInfoProvider: sharedAutoscale,
       });
+
+      lineSeries = chart.addLineSeries({
+        visible: !isCandle,
+        color: colors.success,
+        lineWidth: 2,
+        priceLineVisible: false,
+        lastValueVisible: isDetailed,
+        crosshairMarkerVisible: false,
+        priceFormat: {
+          type: 'custom',
+          formatter: (price: number) => formatPrice(symbol, price),
+        },
+        autoscaleInfoProvider: sharedAutoscale,
+      });
+
+      volumeSeries = chart.addHistogramSeries({
+        visible: isCandle,
+        priceScaleId: '',
+        priceFormat: { type: 'volume' },
+        color: colors.volumeDefault,
+        lastValueVisible: false,
+        priceLineVisible: false,
+      });
+
+      try {
+        volumeSeries.priceScale().applyOptions({
+          scaleMargins: { top: 0.82, bottom: 0 },
+        });
+      } catch {
+        // ignore in mock environments
+      }
     } catch {
       setChartFallback(true);
       return;
     }
 
     chartApiRef.current = chart;
-    seriesRef.current = series;
+    candleSeriesRef.current = candleSeries;
+    lineSeriesRef.current = lineSeries;
+    volumeSeriesRef.current = volumeSeries;
 
     let rafId: number | null = null;
-    const syncHelperCaret = () => {
-      const selTime = inspectedTimeRef.current;
-      if (selTime === null || !chartHelperEnabledRef.current) return;
-      try {
-        const coord = chart.timeScale().timeToCoordinate(selTime as UTCTimestamp);
-        const width = container.clientWidth || 320;
-        const clamped = clampCaretX(coord, width);
-        if (!clamped.visible) {
-          setInspectedTime(null);
-          setHelperCaretX(null);
-        } else {
-          setHelperCaretX(clamped.clampedX);
-        }
-      } catch {
-        // ignore coordinate sync errors
-      }
-    };
-
     const scheduleOverlay = () => {
       if (rafId !== null) return;
       rafId = window.requestAnimationFrame(() => {
         rafId = null;
         recomputeOverlay();
-        syncHelperCaret();
       });
     };
 
-    const onChartClick = (param: MouseEventParams) => {
-      if (!chartHelperEnabledRef.current) return;
-      const clickedTime = typeof param.time === 'number' ? param.time : null;
-      if (clickedTime === null || clickedTime === inspectedTimeRef.current) {
-        setInspectedTime(null);
-        setHelperCaretX(null);
+    const onCrosshairMove = (param: MouseEventParams) => {
+      if (!chartHelperEnabledRef.current) {
+        setScrubState(null);
+        syncHighlightedVolumeBar(null);
         return;
       }
-      let rawX: number | null =
-        param.point && Number.isFinite(param.point.x) ? param.point.x : null;
-      if (rawX === null) {
+
+      const time = typeof param.time === 'number' ? param.time : null;
+      const point = param.point;
+      const width = container.clientWidth || 340;
+      const height = container.clientHeight || 340;
+
+      if (
+        time === null ||
+        !point ||
+        !Number.isFinite(point.x) ||
+        !Number.isFinite(point.y) ||
+        point.x < 0 ||
+        point.x > width ||
+        point.y < 0 ||
+        point.y > height
+      ) {
+        setScrubState(null);
+        syncHighlightedVolumeBar(null);
+        return;
+      }
+
+      const matched = candlesRef.current.find((c) => c.time === time);
+      const activeSeries =
+        chartTypeRef.current === 'line' ? lineSeriesRef.current : candleSeriesRef.current;
+      let closeY: number | null = point.y;
+      if (matched && activeSeries) {
         try {
-          rawX = chart.timeScale().timeToCoordinate(clickedTime as UTCTimestamp);
+          const coord = activeSeries.priceToCoordinate(matched.close);
+          if (coord !== null && Number.isFinite(coord)) {
+            closeY = coord;
+          }
         } catch {
-          rawX = null;
+          // fallback to pointer y
         }
       }
-      const width = container.clientWidth || 320;
-      const clamped = clampCaretX(rawX, width);
-      if (!clamped.visible) {
-        setInspectedTime(null);
-        setHelperCaretX(null);
-        return;
-      }
-      setInspectedTime(clickedTime);
-      setHelperCaretX(clamped.clampedX);
-      triggerFeedback('tap');
+
+      setScrubState({ time, x: point.x, y: closeY });
+      syncHighlightedVolumeBar(time);
+    };
+
+    const clearScrub = () => {
+      setScrubState(null);
+      syncHighlightedVolumeBar(null);
     };
 
     chart.timeScale().subscribeVisibleLogicalRangeChange(scheduleOverlay);
-    if (typeof chart.subscribeClick === 'function') {
-      chart.subscribeClick(onChartClick);
+    if (typeof chart.subscribeCrosshairMove === 'function') {
+      chart.subscribeCrosshairMove(onCrosshairMove);
     }
+
+    const ro =
+      typeof window.ResizeObserver === 'function'
+        ? new window.ResizeObserver(() => scheduleOverlay())
+        : null;
+    ro?.observe(container);
+
     container.addEventListener('wheel', scheduleOverlay, { passive: true });
     container.addEventListener('pointerup', scheduleOverlay, { passive: true });
+    container.addEventListener('pointerleave', clearScrub, { passive: true });
+    container.addEventListener('touchend', clearScrub, { passive: true });
+    container.addEventListener('touchcancel', clearScrub, { passive: true });
     const onPointerMove = (e: PointerEvent) => {
       if (e.buttons !== 0) scheduleOverlay();
     };
@@ -655,76 +947,129 @@ export function SymbolDetailPage() {
 
     return () => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
-      if (typeof chart.unsubscribeClick === 'function') {
+      ro?.disconnect();
+      if (typeof chart.unsubscribeCrosshairMove === 'function') {
         try {
-          chart.unsubscribeClick(onChartClick);
+          chart.unsubscribeCrosshairMove(onCrosshairMove);
         } catch {
           // ignore
         }
       }
       container.removeEventListener('wheel', scheduleOverlay);
       container.removeEventListener('pointerup', scheduleOverlay);
+      container.removeEventListener('pointerleave', clearScrub);
+      container.removeEventListener('touchend', clearScrub);
+      container.removeEventListener('touchcancel', clearScrub);
       container.removeEventListener('pointermove', onPointerMove);
       priceLinesRef.current = [];
-      seriesRef.current = null;
+      candleSeriesRef.current = null;
+      lineSeriesRef.current = null;
+      volumeSeriesRef.current = null;
       chartApiRef.current = null;
+      highlightedVolTimeRef.current = null;
       try {
         chart.remove();
       } catch {
         // ignore cleanup error
       }
     };
-    // Intentionally keyed by `symbol` so timeframe switches preserve the chart instance
+    // Intentionally keyed by `symbol` so timeframe/mode switches preserve the chart instance
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol]);
 
-  // Apply theme updates reactively without recreating the chart
+  // Reactively apply theme, detailedChart, chartType, and line trend color options
+  const lineDirection = periodDelta?.direction ?? 'up';
+
   useEffect(() => {
     const chart = chartApiRef.current;
-    const series = seriesRef.current;
-    if (!chart || !series) return;
+    const candleSeries = candleSeriesRef.current;
+    const lineSeries = lineSeriesRef.current;
+    const volumeSeries = volumeSeriesRef.current;
+    if (!chart || !candleSeries || !lineSeries || !volumeSeries) return;
 
     const colors = resolveChartThemeColors(resolvedTheme);
+    const isCandle = chartType === 'candle';
+    const lineColor = lineDirection === 'down' ? colors.danger : colors.success;
+
     try {
       chart.applyOptions({
         layout: {
-          background: { type: ColorType.Solid, color: colors.background },
+          background: { type: ColorType.Solid, color: colors.canvasBackground },
           textColor: colors.textTertiary,
         },
         grid: {
-          vertLines: { color: colors.borderSubtle },
-          horzLines: { color: colors.borderSubtle },
+          vertLines: { visible: false },
+          horzLines: { visible: detailedChart, color: colors.borderSubtle },
         },
-        rightPriceScale: { borderColor: colors.borderStrong },
-        timeScale: { borderColor: colors.borderStrong },
+        rightPriceScale: {
+          visible: detailedChart,
+          borderVisible: false,
+          borderColor: colors.borderStrong,
+          scaleMargins: { top: 0.14, bottom: isCandle ? 0.27 : 0.16 },
+        },
+        timeScale: {
+          visible: detailedChart,
+          borderVisible: false,
+          borderColor: colors.borderStrong,
+        },
       });
-      series.applyOptions({
+
+      candleSeries.applyOptions({
+        visible: isCandle,
         upColor: colors.success,
         downColor: colors.danger,
         borderUpColor: colors.success,
         borderDownColor: colors.danger,
         wickUpColor: colors.success,
         wickDownColor: colors.danger,
+        priceLineVisible: detailedChart,
+        lastValueVisible: detailedChart,
       });
+
+      lineSeries.applyOptions({
+        visible: !isCandle,
+        color: lineColor,
+        lastValueVisible: detailedChart,
+      });
+
+      volumeSeries.applyOptions({
+        visible: isCandle,
+        color: colors.volumeDefault,
+      });
+
+      chart.priceScale('right').applyOptions({ autoScale: true });
     } catch {
       // ignore
     }
-  }, [resolvedTheme]);
 
-  // Push candles + grouped fill markers onto series
+    window.requestAnimationFrame(recomputeOverlay);
+  }, [resolvedTheme, detailedChart, chartType, lineDirection, recomputeOverlay]);
+
+  // Recompute overlay when switching back to chart tab (Technical Choice #15)
+  useEffect(() => {
+    if (activeTab !== 'chart') return;
+    const raf = window.requestAnimationFrame(() => {
+      recomputeOverlay();
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [activeTab, recomputeOverlay]);
+
+  // Push candles + grouped fill markers + volume bars onto series
   const symbolFills = useMemo(() => {
     const source = dashboard?.all_fills ?? dashboard?.recent_fills ?? [];
     return source.filter((f) => f.symbol.toUpperCase() === symbol);
   }, [dashboard, symbol]);
 
   useEffect(() => {
-    const series = seriesRef.current;
-    if (!series) return;
+    const candleSeries = candleSeriesRef.current;
+    const lineSeries = lineSeriesRef.current;
+    const volumeSeries = volumeSeriesRef.current;
+    if (!candleSeries || !lineSeries || !volumeSeries) return;
 
     const colors = resolveChartThemeColors(resolvedTheme);
 
     try {
-      series.setData(
+      candleSeries.setData(
         candles.map((bar) => ({
           time: bar.time as UTCTimestamp,
           open: bar.open,
@@ -734,30 +1079,59 @@ export function SymbolDetailPage() {
         })),
       );
 
+      lineSeries.setData(
+        candles.map((bar) => ({
+          time: bar.time as UTCTimestamp,
+          value: bar.close,
+        })),
+      );
+
+      const volumeData = candles
+        .filter((bar) => bar.volume !== undefined && Number.isFinite(bar.volume))
+        .map((bar) => ({
+          time: bar.time as UTCTimestamp,
+          value: bar.volume as number,
+          color:
+            highlightedVolTimeRef.current === bar.time
+              ? colors.volumeActive
+              : colors.volumeDefault,
+        }));
+      volumeSeries.setData(volumeData);
+
       const grouped = groupFillMarkersByCandle(candles, symbolFills);
-      const markers: SeriesMarker<UTCTimestamp>[] = grouped.map((g) => ({
-        time: g.candleTime as UTCTimestamp,
-        position: g.side === 'L' ? 'belowBar' : 'aboveBar',
-        color: g.side === 'L' ? colors.success : colors.danger,
-        shape: g.side === 'L' ? 'arrowUp' : 'arrowDown',
-        text: g.label,
-      }));
-      series.setMarkers(markers);
+      const markers: SeriesMarker<UTCTimestamp>[] = detailedChart
+        ? grouped.map((g) => ({
+            time: g.candleTime as UTCTimestamp,
+            position: g.side === 'L' ? 'belowBar' : 'aboveBar',
+            color: g.side === 'L' ? colors.success : colors.danger,
+            shape: g.side === 'L' ? 'arrowUp' : 'arrowDown',
+            text: g.label,
+          }))
+        : [];
+      candleSeries.setMarkers(markers);
     } catch {
       // ignore chart render issues in headless environments
     }
 
     recomputeOverlay();
-  }, [candles, symbolFills, resolvedTheme, recomputeOverlay]);
+  }, [candles, symbolFills, resolvedTheme, detailedChart, recomputeOverlay]);
 
-  // Apply 6 strategy price lines onto series
+  // Apply active strategy price lines (entry avg only in simple view, all 6 in detailed view)
   useEffect(() => {
-    const series = seriesRef.current;
-    if (!series) return;
+    const candleSeries = candleSeriesRef.current;
+    const lineSeries = lineSeriesRef.current;
+    const targetSeries = chartType === 'line' ? lineSeries : candleSeries;
+    if (!candleSeries || !lineSeries || !targetSeries) return;
 
+    // Remove previous lines from both series safely
     for (const line of priceLinesRef.current) {
       try {
-        series.removePriceLine(line);
+        candleSeries.removePriceLine(line);
+      } catch {
+        // ignore
+      }
+      try {
+        lineSeries.removePriceLine(line);
       } catch {
         // ignore
       }
@@ -780,13 +1154,14 @@ export function SymbolDetailPage() {
       }
     };
 
-    for (const def of strategyLines) {
+    for (const def of activeStrategyLines) {
       try {
-        const created = series.createPriceLine({
+        const isSimpleAvg = !detailedChart;
+        const created = targetSeries.createPriceLine({
           price: def.price,
-          color: toneColor(def.tone),
-          lineWidth: def.dashed ? 1 : 2,
-          lineStyle: def.dashed ? LineStyle.Dashed : LineStyle.Solid,
+          color: isSimpleAvg ? colors.borderStrong : toneColor(def.tone),
+          lineWidth: isSimpleAvg || def.dashed ? 1 : 2,
+          lineStyle: isSimpleAvg || def.dashed ? LineStyle.Dashed : LineStyle.Solid,
           axisLabelVisible: false,
           title: '',
         });
@@ -796,7 +1171,7 @@ export function SymbolDetailPage() {
       }
     }
 
-    if (fitAllLines && chartApiRef.current) {
+    if (detailedChart && fitAllLines && chartApiRef.current) {
       try {
         chartApiRef.current.priceScale('right').applyOptions({ autoScale: true });
       } catch {
@@ -805,9 +1180,22 @@ export function SymbolDetailPage() {
     }
 
     recomputeOverlay();
-  }, [strategyLines, resolvedTheme, fitAllLines, recomputeOverlay]);
+  }, [activeStrategyLines, resolvedTheme, detailedChart, fitAllLines, chartType, recomputeOverlay]);
+
+  const handleToggleChartType = () => {
+    triggerFeedback('tap');
+    setIsTypeCrossfading(true);
+    setChartType((prev) => (prev === 'candle' ? 'line' : 'candle'));
+    window.setTimeout(() => setIsTypeCrossfading(false), 180);
+  };
+
+  const handleToggleDetailedChart = () => {
+    triggerFeedback('tap');
+    setDetailedChart((prev) => !prev);
+  };
 
   const handleToggleFitAllLines = () => {
+    triggerFeedback('tap');
     setFitAllLines((prev) => {
       const next = !prev;
       fitAllLinesRef.current = next;
@@ -822,6 +1210,7 @@ export function SymbolDetailPage() {
   };
 
   const handleFitLatestCandle = () => {
+    triggerFeedback('tap');
     try {
       chartApiRef.current?.timeScale().scrollToRealTime();
       chartApiRef.current?.priceScale('right').applyOptions({ autoScale: true });
@@ -873,7 +1262,7 @@ export function SymbolDetailPage() {
     }
   };
 
-  // Resolve strategy config for S2-2b
+  // Resolve strategy config for Strategy tab
   const trendConfig = useMemo(
     () => allocation?.trend?.find((t) => t.symbol.toUpperCase() === symbol) ?? null,
     [allocation, symbol],
@@ -904,14 +1293,14 @@ export function SymbolDetailPage() {
       ? 'trend'
       : 'zone';
 
-  // Seed inline Zone edit fields when opening S2-2b
+  // Seed inline Zone edit fields when Strategy tab opens
   useEffect(() => {
-    if (!isStrategyOpen || !zoneConfig) return;
+    if (activeTab !== 'strategy' || !zoneConfig) return;
     setEditUnits(String(zoneConfig.allocated_units));
     setEditGapPct(zoneConfig.zone_gap_pct);
     setEditTpPct(zoneConfig.target_profit_pct);
     setEditMartingale(zoneConfig.martingale_multiplier);
-  }, [isStrategyOpen, zoneConfig]);
+  }, [activeTab, zoneConfig]);
 
   const unitUsdtDec = useMemo(() => {
     if (allocation && isValidNumeric(allocation.unit_usdt)) {
@@ -966,7 +1355,6 @@ export function SymbolDetailPage() {
         message: `${formatSymbolDisplay(symbol)} 존 전략 설정을 저장했어요.`,
         tone: 'success',
       });
-      setIsStrategyOpen(false);
       void loadAccountContext();
     } catch (err) {
       showToast({
@@ -1028,42 +1416,69 @@ export function SymbolDetailPage() {
   }, [pairPosition, currentPriceStr, markFresh]);
 
   const candleInspection = useMemo(() => {
-    if (!prefs.chartHelperEnabled || inspectedTime === null) return null;
-    return buildTradingCandleInspection(inspectedTime, candles, symbolFills, strategyLines);
-  }, [prefs.chartHelperEnabled, inspectedTime, candles, symbolFills, strategyLines]);
+    if (!prefs.chartHelperEnabled || !scrubState) return null;
+    return buildTradingCandleInspection(
+      scrubState.time,
+      candles,
+      symbolFills,
+      strategyLines,
+      interval,
+    );
+  }, [prefs.chartHelperEnabled, scrubState, candles, symbolFills, strategyLines, interval]);
 
-  useEffect(() => {
-    setInspectedTime(null);
-    setHelperCaretX(null);
-  }, [symbol, interval]);
+  const displayName = getMarketSubtitle(symbol);
+  const tickerShort = formatSymbolDisplay(symbol);
+  const heroPrimaryName = displayName ?? tickerShort;
+  const heroTickerBadge = displayName ? tickerShort : symbol.endsWith('USDT') ? 'USDT' : null;
 
-  const handleCloseHelperBubble = useCallback(() => {
-    setInspectedTime(null);
-    setHelperCaretX(null);
-  }, []);
+  const formattedDeltaPrice = useMemo(() => {
+    if (!periodDelta || !currentPriceStr) return null;
+    const decimals = getPriceDecimals(symbol, currentPriceStr);
+    const absFixed = periodDelta.delta.abs().toFixed(decimals);
+    const [intPart, decPart] = absFixed.split('.');
+    const withCommas = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    const absStr = decPart !== undefined ? `$${withCommas}.${decPart}` : `$${withCommas}`;
+    if (periodDelta.direction === 'up') return `+${absStr}`;
+    if (periodDelta.direction === 'down') return `-${absStr}`;
+    return absStr;
+  }, [periodDelta, symbol, currentPriceStr]);
+
+  const deltaToneClass =
+    periodDelta?.direction === 'up'
+      ? 'ds-fg-success'
+      : periodDelta?.direction === 'down'
+        ? 'ds-fg-danger'
+        : 'ds-fg-secondary';
+
+  const isScrubbing = Boolean(candleInspection);
 
   return (
     <div
       className={`zr-symbol-page ${showTopBarPrice ? 'zr-symbol-page--price-sticky' : ''}`.trim()}
     >
+      {/* Slim Toss-style Top Bar */}
       <TopBar
         variant="sub"
         backTo="/markets"
         title={
-          <span className="zr-symbol-topbar-title">
-            <SymbolBadge symbol={symbol} size="sm" />
-            <span className="zr-symbol-topbar-meta">
-              <span className="zr-symbol-topbar-name">{formatSymbolDisplay(symbol)}</span>
-              {showTopBarPrice && currentPriceStr && (
-                <span
-                  className="zr-symbol-topbar-price ds-type-caption2 ds-fg-secondary ds-tabular-nums"
-                  data-testid="topbar-sticky-price"
-                >
-                  {formatPrice(symbol, currentPriceStr)}
-                </span>
-              )}
+          showTopBarPrice ? (
+            <span className="zr-symbol-topbar-title">
+              <SymbolBadge symbol={symbol} size="sm" />
+              <span className="zr-symbol-topbar-meta">
+                <span className="zr-symbol-topbar-name">{tickerShort}</span>
+                {currentPriceStr && (
+                  <span
+                    className="zr-symbol-topbar-price ds-type-caption2 ds-fg-secondary ds-tabular-nums"
+                    data-testid="topbar-sticky-price"
+                  >
+                    {formatPrice(symbol, currentPriceStr)}
+                  </span>
+                )}
+              </span>
             </span>
-          </span>
+          ) : (
+            <span className="ds-sr-only">{heroPrimaryName}</span>
+          )
         }
         right={
           <div className="zr-row" style={{ gap: 'var(--ds-space-1)' }}>
@@ -1090,20 +1505,42 @@ export function SymbolDetailPage() {
         }
       />
 
-      {/* Live Price & Active Position Summary */}
-      <div className="zr-stack-sm">
-        <div ref={heroPriceRef} className="zr-symbol-price-strip">
-          <div className="zr-row">
-            <RollingNumber
-              value={currentPriceStr ? formatPrice(symbol, currentPriceStr) : '-'}
-              resetKey={`${exchange}:${mode}:${symbol}`}
-              className="ds-type-t1"
-            />
-          </div>
-          <Badge tone={markFresh ? 'success' : 'neutral'} size="sm">
-            {markFresh ? '마크 실시간' : '최근 스냅샷'}
-          </Badge>
+      {/* Toss-style Hero Header: Identity + Hero Price + Period Delta + Active Positions */}
+      <section ref={heroPriceRef} className="zr-symbol-hero" aria-label="종목 시세 요약">
+        <div className="zr-symbol-hero-identity">
+          <SymbolBadge symbol={symbol} size="sm" />
+          <span className="zr-symbol-hero-name ds-type-t4">{heroPrimaryName}</span>
+          {heroTickerBadge && (
+            <span className="zr-symbol-hero-ticker ds-type-caption2">{heroTickerBadge}</span>
+          )}
+          <span
+            className={`zr-live-status ${markFresh ? 'zr-live-status--live' : 'zr-live-status--stale'}`}
+            data-testid="live-status-indicator"
+          >
+            <span className="zr-live-status-dot" aria-hidden="true" />
+            <span>{markFresh ? '실시간' : '스냅샷'}</span>
+          </span>
         </div>
+
+        <div className="zr-symbol-hero-price">
+          <RollingNumber
+            value={currentPriceStr ? formatPrice(symbol, currentPriceStr) : '-'}
+            resetKey={`${exchange}:${mode}:${symbol}`}
+            className="ds-type-display"
+          />
+        </div>
+
+        {periodDelta && formattedDeltaPrice && (
+          <div
+            className="zr-symbol-hero-delta ds-tabular-nums"
+            data-testid="hero-period-delta"
+          >
+            <span className="ds-fg-tertiary">{interval} 구간 기준</span>
+            <span className={`zr-symbol-hero-delta-value ${deltaToneClass}`}>
+              {formattedDeltaPrice} ({formatPercent(periodDelta.deltaPct, 2, true)})
+            </span>
+          </div>
+        )}
 
         {(pairPosition?.long || pairPosition?.short) && (
           <div className="zr-symbol-position-pills">
@@ -1123,528 +1560,320 @@ export function SymbolDetailPage() {
             )}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Timeframe Selector & Chart View Controls */}
-      <div className="zr-chart-toolbar">
-        <div className="zr-interval-group" role="group" aria-label="캔들 타임프레임">
-          {CHART_INTERVALS.map((tf) => (
-            <button
-              key={tf}
-              type="button"
-              aria-pressed={interval === tf}
-              className={`zr-interval-btn ${interval === tf ? 'zr-interval-btn--active' : ''}`.trim()}
-              onClick={() => setIntervalState(tf)}
-            >
-              {tf}
-            </button>
-          ))}
-        </div>
+      {/* Toss-style Underline Sub-Tabs: 차트 | 전략 | 호가 | 체결 */}
+      <Tab
+        items={SYMBOL_TABS}
+        value={activeTab}
+        onChange={setActiveTab}
+        ariaLabel="종목 상세 섹션"
+        className="zr-symbol-tabs"
+      />
 
-        <div className="zr-view-controls">
-          {strategyLines.length > 0 && (
-            <Button
-              variant={showLineLabels ? 'secondary' : 'ghost'}
-              size="sm"
-              aria-pressed={showLineLabels}
-              onClick={() => setShowLineLabels((prev) => !prev)}
-            >
-              {showLineLabels ? '라벨 숨기기' : '라벨 보기'}
-            </Button>
-          )}
-          <Button
-            variant={fitAllLines ? 'primary' : 'secondary'}
-            size="sm"
-            aria-pressed={fitAllLines}
-            onClick={handleToggleFitAllLines}
+      {/* Tab 1: Chart (kept mounted to preserve chart instance & zoom state, #15) */}
+      <div
+        className={`zr-chart-tab-panel ${activeTab !== 'chart' ? 'zr-tab-panel--hidden' : ''}`.trim()}
+        hidden={activeTab !== 'chart'}
+        data-testid="symbol-chart-panel"
+      >
+        {/* Slim Toss Utility Row: 자세한 차트 toggle + Detailed Controls */}
+        <div className="zr-chart-top-bar">
+          <button
+            type="button"
+            className={`zr-detailed-toggle ${detailedChart ? 'zr-detailed-toggle--active' : ''}`.trim()}
+            aria-pressed={detailedChart}
+            data-testid="toggle-detailed-chart"
+            onClick={handleToggleDetailedChart}
           >
-            전체 기준선 뷰
-          </Button>
-          <Button variant="secondary" size="sm" onClick={handleFitLatestCandle}>
-            최신 캔들 맞춤
-          </Button>
+            {detailedChart ? (
+              <CircleCheck size={16} aria-hidden="true" />
+            ) : (
+              <Circle size={16} aria-hidden="true" />
+            )}
+            <span>자세한 차트</span>
+          </button>
+
+          {detailedChart && (
+            <div className="zr-view-controls" data-testid="detailed-chart-controls">
+              {strategyLines.length > 0 && (
+                <Button
+                  variant={showLineLabels ? 'secondary' : 'ghost'}
+                  size="sm"
+                  aria-pressed={showLineLabels}
+                  onClick={() => setShowLineLabels((prev) => !prev)}
+                >
+                  {showLineLabels ? '라벨 숨기기' : '라벨 보기'}
+                </Button>
+              )}
+              <Button
+                variant={fitAllLines ? 'primary' : 'secondary'}
+                size="sm"
+                aria-pressed={fitAllLines}
+                onClick={handleToggleFitAllLines}
+              >
+                전체 기준선 뷰
+              </Button>
+              <Button variant="secondary" size="sm" onClick={handleFitLatestCandle}>
+                최신 캔들 맞춤
+              </Button>
+            </div>
+          )}
         </div>
-      </div>
 
-      {/* Error State for Candles */}
-      {candlesError && (
-        <NavigatingError
-          situation="차트 데이터를 불러오지 못했어요."
-          guidance="네트워크 연결을 확인한 뒤 다시 불러와 주세요."
-          actionLabel="차트 다시 불러오기"
-          onAction={() => void fetchCandles()}
-        />
-      )}
+        {/* Error State for Candles */}
+        {candlesError && (
+          <NavigatingError
+            situation="차트 데이터를 불러오지 못했어요."
+            guidance="네트워크 연결을 확인한 뒤 다시 불러와 주세요."
+            actionLabel="차트 다시 불러오기"
+            onAction={() => void fetchCandles()}
+          />
+        )}
 
-      {/* Candlestick Chart Card + Strategy Overlay */}
-      <div className="zr-chart-card">
+        {/* Borderless Full-Bleed Chart Canvas Stage */}
         <div
-          className="zr-chart-viewport"
-          onDoubleClick={handleChartDoubleClick}
-          title="더블클릭하면 최신 캔들과 자동 스케일로 복원돼요"
+          className={`zr-chart-stage ${detailedChart ? 'zr-chart-stage--detailed' : ''}`.trim()}
+          data-chart-type={chartType}
+          data-detailed-chart={detailedChart ? 'true' : 'false'}
         >
-          <div ref={chartHostRef} className="zr-chart-canvas-host" />
+          <div
+            className={`zr-chart-viewport ${isTypeCrossfading ? 'zr-chart-viewport--crossfade' : ''}`.trim()}
+            onDoubleClick={handleChartDoubleClick}
+            title="더블클릭하면 최신 캔들과 자동 스케일로 복원돼요"
+          >
+            <div ref={chartHostRef} className="zr-chart-canvas-host" />
 
-          {chartFallback && (
-            <div className="zr-chart-fallback">
-              <p className="ds-type-body2 ds-fg-secondary">
-                현재 환경에서는 캔버스 차트를 그릴 수 없어 요약 정보로 표시하고 있어요.
-              </p>
-              {candles.length > 0 && (
-                <p className="ds-type-caption1 ds-fg-tertiary ds-tabular-nums">
-                  최근 {candles.length}봉 로드 완료 · 종가{' '}
-                  {formatPrice(symbol, candles[candles.length - 1].close)}
+            {chartFallback && (
+              <div className="zr-chart-fallback">
+                <p className="ds-type-body2 ds-fg-secondary">
+                  현재 환경에서는 캔버스 차트를 그릴 수 없어 요약 정보로 표시하고 있어요.
                 </p>
+                {candles.length > 0 && (
+                  <p className="ds-type-caption1 ds-fg-tertiary ds-tabular-nums">
+                    최근 {candles.length}봉 로드 완료 · 종가{' '}
+                    {formatPrice(symbol, candles[candles.length - 1].close)}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {isLoadingCandles && candles.length === 0 && !candlesError && (
+              <div className="zr-chart-fallback">
+                <SkeletonStatus label="캔들 차트를 불러오고 있어요">
+                  <Skeleton height="100%" radius="md" style={{ minHeight: 280 }} />
+                </SkeletonStatus>
+              </div>
+            )}
+
+            {/* Overlay Layer: Zone Band + Strategy Labels + 최고/최저 Callouts */}
+            <div
+              className={`zr-chart-overlay-layer ${isScrubbing ? 'zr-chart-overlay-layer--dimmed' : ''}`.trim()}
+              aria-hidden="true"
+            >
+              {zoneBand && (
+                <div
+                  className="zr-zone-band"
+                  style={{ top: `${zoneBand.top}px`, height: `${zoneBand.height}px` }}
+                />
+              )}
+
+              {detailedChart
+                ? showLineLabels &&
+                  overlayBadges.map((badge) => (
+                    <div
+                      key={badge.id}
+                      className={`zr-strategy-badge zr-strategy-badge--${badge.tone}`}
+                      style={{ top: `${badge.adjustedY}px` }}
+                    >
+                      <span>{badge.shortLabel}</span>
+                    </div>
+                  ))
+                : overlayBadges.map((badge) => (
+                    <div
+                      key={badge.id}
+                      className="zr-avg-pill"
+                      style={{ top: `${badge.adjustedY}px` }}
+                    >
+                      <span>{badge.label}</span>
+                    </div>
+                  ))}
+
+              {highLowLabels.high && (
+                <div
+                  className="zr-hl-callout zr-hl-callout--high ds-tabular-nums"
+                  data-testid="chart-high-callout"
+                  style={{
+                    transform: `translate3d(${Math.round(highLowLabels.high.x)}px, ${Math.round(highLowLabels.high.y)}px, 0) translate(-50%, -100%)`,
+                  }}
+                >
+                  {highLowLabels.high.text}
+                </div>
+              )}
+
+              {highLowLabels.low && (
+                <div
+                  className="zr-hl-callout zr-hl-callout--low ds-tabular-nums"
+                  data-testid="chart-low-callout"
+                  style={{
+                    transform: `translate3d(${Math.round(highLowLabels.low.x)}px, ${Math.round(highLowLabels.low.y)}px, 0) translate(-50%, 0%)`,
+                  }}
+                >
+                  {highLowLabels.low.text}
+                </div>
               )}
             </div>
-          )}
 
-          {isLoadingCandles && candles.length === 0 && !candlesError && (
-            <div className="zr-chart-fallback">
-              <SkeletonStatus label="캔들 차트를 불러오고 있어요">
-                <Skeleton height="100%" radius="md" style={{ minHeight: 280 }} />
-              </SkeletonStatus>
-            </div>
-          )}
+            {/* Toss-style Auto-Flipping Vertical OHLCV Scrub Tooltip */}
+            <TossScrubTooltip
+              symbol={symbol}
+              inspection={candleInspection}
+              crosshairX={scrubState?.x ?? null}
+              crosshairY={scrubState?.y ?? null}
+              containerWidth={chartSize.width}
+              containerHeight={chartSize.height}
+            />
+          </div>
+        </div>
 
-          {/* Zone Shading + Non-Overlapping Left-Edge Micro-Tags */}
-          <div className="zr-chart-overlay-layer" aria-hidden="true">
-            {zoneBand && (
-              <div
-                className="zr-zone-band"
-                style={{ top: `${zoneBand.top}px`, height: `${zoneBand.height}px` }}
-              />
-            )}
-            {showLineLabels &&
-              overlayBadges.map((badge) => (
-                <div
-                  key={badge.id}
-                  className={`zr-strategy-badge zr-strategy-badge--${badge.tone}`}
-                  style={{ top: `${badge.adjustedY}px` }}
-                >
-                  <span>{badge.shortLabel}</span>
-                </div>
-              ))}
+        {/* Toss-style Bottom Control Bar: Reset | 1m 5m 15m 1h 4h 1d | Candle↔Line Toggle */}
+        <div className="zr-chart-bottom-bar" data-testid="chart-bottom-bar">
+          <button
+            type="button"
+            className="zr-chart-icon-btn"
+            aria-label="차트 위치 초기화"
+            title="최신 캔들과 자동 스케일로 복원"
+            onClick={handleFitLatestCandle}
+          >
+            <RotateCcw size={18} aria-hidden="true" />
+          </button>
+
+          <div className="zr-interval-group" role="group" aria-label="캔들 타임프레임">
+            {CHART_INTERVALS.map((tf) => (
+              <button
+                key={tf}
+                type="button"
+                aria-pressed={interval === tf}
+                className={`zr-interval-btn ${interval === tf ? 'zr-interval-btn--active' : ''}`.trim()}
+                onClick={() => {
+                  triggerFeedback('tap');
+                  setIntervalState(tf);
+                }}
+              >
+                {tf}
+              </button>
+            ))}
           </div>
 
-          <ChartHelperBubble
-            open={Boolean(candleInspection)}
-            caretX={helperCaretX}
-            title={candleInspection?.kstLabel ?? ''}
-            badge={
-              candleInspection?.changePct !== null && candleInspection?.changePct !== undefined ? (
-                <Badge
-                  tone={candleInspection.changePct >= 0 ? 'success' : 'danger'}
-                  size="sm"
-                  className="ds-tabular-nums"
-                >
-                  {formatPercent(candleInspection.changePct, 2, true)}
-                </Badge>
-              ) : undefined
-            }
-            onClose={handleCloseHelperBubble}
-            testId="trading-chart-helper-bubble"
+          <button
+            type="button"
+            className={`zr-chart-icon-btn zr-chart-icon-btn--type ${
+              chartType === 'line' ? 'zr-chart-icon-btn--active' : ''
+            }`.trim()}
+            aria-label={chartType === 'candle' ? '라인 차트로 전환' : '캔들 차트로 전환'}
+            aria-pressed={chartType === 'line'}
+            data-testid="toggle-chart-type"
+            onClick={handleToggleChartType}
           >
-            {candleInspection && (
-              <div className="zr-helper-content">
-                <div className="zr-helper-ohlc ds-tabular-nums">
-                  <span>
-                    <span className="ds-fg-tertiary">시 </span>
-                    {formatPrice(symbol, candleInspection.open)}
-                  </span>
-                  <span>
-                    <span className="ds-fg-tertiary">고 </span>
-                    {formatPrice(symbol, candleInspection.high)}
-                  </span>
-                  <span>
-                    <span className="ds-fg-tertiary">저 </span>
-                    {formatPrice(symbol, candleInspection.low)}
-                  </span>
-                  <span>
-                    <span className="ds-fg-tertiary">종 </span>
-                    {formatPrice(symbol, candleInspection.close)}
-                  </span>
-                </div>
+            {chartType === 'candle' ? (
+              <TrendingUp size={18} aria-hidden="true" />
+            ) : (
+              <CandlestickChart size={18} aria-hidden="true" />
+            )}
+          </button>
+        </div>
 
-                {candleInspection.fills.length > 0 && (
-                  <div className="zr-helper-fills">
-                    {candleInspection.fills.slice(0, 3).map((fill) => (
-                      <div key={fill.id} className="zr-helper-fill-row ds-tabular-nums">
-                        <Badge
-                          tone={fill.position_side === 'LONG' ? 'success' : 'danger'}
-                          size="sm"
-                        >
-                          {fill.position_side === 'LONG' ? '롱' : '숏'}
-                        </Badge>
-                        <span>
-                          {formatQty(fill.quantity, 4)} @ {formatPrice(symbol, fill.price)}
-                        </span>
-                      </div>
-                    ))}
-                    {candleInspection.fills.length > 3 && (
-                      <span className="ds-type-caption2 ds-fg-tertiary">
-                        외 {candleInspection.fills.length - 3}건
+        {/* 2x3 Strategy Reference Levels Summary Strip (#12) */}
+        {strategyLines.length > 0 && (
+          <section
+            className="zr-strategy-levels"
+            aria-label="전략 기준선 요약"
+            data-testid="strategy-level-strip"
+          >
+            {strategyLines.map((line) => {
+              const div = calcDivergencePct(line.rawPrice, currentPriceStr);
+              const divText = div ? formatPercent(div, 2, true) : '';
+              return (
+                <div key={line.id} className="zr-strategy-level-item">
+                  <div className="zr-strategy-level-head">
+                    <span className="zr-strategy-level-label-wrap">
+                      <span
+                        className={`zr-strategy-level-dot zr-strategy-level-dot--${line.tone}`}
+                        aria-hidden="true"
+                      />
+                      <span className="zr-strategy-level-label">{line.label}</span>
+                    </span>
+                    {divText && (
+                      <span
+                        className={`zr-strategy-level-div ds-tabular-nums zr-strategy-level-div--${line.tone}`}
+                      >
+                        {divText}
                       </span>
                     )}
                   </div>
-                )}
-
-                {candleInspection.nearestLevel && (
-                  <div className="zr-helper-nearest ds-tabular-nums">
-                    <span
-                      className={`zr-strategy-level-dot zr-strategy-level-dot--${candleInspection.nearestLevel.tone}`}
-                      aria-hidden="true"
-                    />
-                    <span className="ds-fg-secondary">{candleInspection.nearestLevel.label}</span>
-                    <span>{formatPrice(symbol, candleInspection.nearestLevel.price)}</span>
-                    <span
-                      className={`zr-strategy-level-div--${candleInspection.nearestLevel.tone}`}
-                    >
-                      ({candleInspection.nearestLevel.divergencePct})
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
-          </ChartHelperBubble>
-        </div>
+                  <span className="zr-strategy-level-price ds-tabular-nums">
+                    {formatPrice(symbol, line.rawPrice)}
+                  </span>
+                </div>
+              );
+            })}
+          </section>
+        )}
       </div>
 
-      {/* 2x3 Strategy Reference Levels Summary Strip */}
-      {strategyLines.length > 0 && (
-        <section
-          className="zr-strategy-levels"
-          aria-label="전략 기준선 요약"
-          data-testid="strategy-level-strip"
-        >
-          {strategyLines.map((line) => {
-            const div = calcDivergencePct(line.rawPrice, currentPriceStr);
-            const divText = div ? formatPercent(div, 2, true) : '';
-            return (
-              <div key={line.id} className="zr-strategy-level-item">
-                <div className="zr-strategy-level-head">
-                  <span className="zr-strategy-level-label-wrap">
-                    <span
-                      className={`zr-strategy-level-dot zr-strategy-level-dot--${line.tone}`}
-                      aria-hidden="true"
-                    />
-                    <span className="zr-strategy-level-label">{line.label}</span>
-                  </span>
-                  {divText && (
-                    <span
-                      className={`zr-strategy-level-div ds-tabular-nums zr-strategy-level-div--${line.tone}`}
-                    >
-                      {divText}
-                    </span>
-                  )}
-                </div>
-                <span className="zr-strategy-level-price ds-tabular-nums">
-                  {formatPrice(symbol, line.rawPrice)}
-                </span>
-              </div>
-            );
-          })}
-        </section>
+      {/* Tab 2: Strategy Summary Inline Panel */}
+      {activeTab === 'strategy' && (
+        <SymbolStrategyPanel
+          symbol={symbol}
+          activeAccount={activeAccount}
+          isAdmin={isAdmin}
+          dashboard={dashboard}
+          pairPosition={pairPosition}
+          longPnl={longPnl}
+          shortPnl={shortPnl}
+          symbolStrategyType={symbolStrategyType}
+          trendConfig={trendConfig}
+          zoneConfig={zoneConfig}
+          unitUsdtDec={unitUsdtDec}
+          martingalePreview={martingalePreview}
+          nextTrendCloseFormatted={nextTrendClose.formattedKst}
+          canInlineEditZone={canInlineEditZone}
+          editUnits={editUnits}
+          editGapPct={editGapPct}
+          editTpPct={editTpPct}
+          editMartingale={editMartingale}
+          isSavingStrategy={isSavingStrategy}
+          onChangeUnits={setEditUnits}
+          onChangeGapPct={setEditGapPct}
+          onChangeTpPct={setEditTpPct}
+          onChangeMartingale={setEditMartingale}
+          onSaveInlineZone={(e) => void handleSaveInlineZoneSettings(e)}
+          onNavigateStrategySettings={() =>
+            navigate(`/settings/strategy?symbol=${encodeURIComponent(symbol)}`)
+          }
+        />
       )}
 
-      {/* Action Strip (1-Category Drill-down Triggers) */}
-      <div className="zr-action-strip">
-        <button
-          type="button"
-          className="zr-action-strip-btn"
-          onClick={() => setIsOrderbookOpen(true)}
-        >
-          <BookOpen size={16} aria-hidden="true" />
-          <span>호가창</span>
-        </button>
-
-        <button
-          type="button"
-          className="zr-action-strip-btn"
-          onClick={() => setIsStrategyOpen(true)}
-        >
-          <SlidersHorizontal size={16} aria-hidden="true" />
-          <span>전략 요약</span>
-        </button>
-
-        <button
-          type="button"
-          className="zr-action-strip-btn"
-          onClick={() => navigate(`/activity/fills?symbol=${encodeURIComponent(symbol)}`)}
-        >
-          <History size={16} aria-hidden="true" />
-          <span>체결 내역</span>
-        </button>
-      </div>
-
-      {/* Orderbook BottomSheet (S2-3 preview) */}
-      <BottomSheet
-        open={isOrderbookOpen}
-        onClose={() => setIsOrderbookOpen(false)}
-        title={`${formatSymbolDisplay(symbol)} 호가창`}
-      >
-        <OrderbookView
-          symbol={symbol}
-          compact
-          onOpenFullScreen={() => {
-            setIsOrderbookOpen(false);
-            navigate(`/markets/${symbol}/orderbook`);
-          }}
-        />
-      </BottomSheet>
-
-      {/* S2-2b Strategy Summary BottomSheet */}
-      <BottomSheet
-        open={isStrategyOpen}
-        onClose={() => setIsStrategyOpen(false)}
-        title={`${formatSymbolDisplay(symbol)} 전략 요약`}
-        footer={
-          isAdmin && activeAccount && symbolStrategyType === 'zone' ? (
-            dashboard?.split_strategies ? (
-              <Button
-                variant="primary"
-                size="lg"
-                fullWidth
-                onClick={() => {
-                  setIsStrategyOpen(false);
-                  navigate(`/settings/strategy?symbol=${encodeURIComponent(symbol)}`);
-                }}
-              >
-                전략 설정 수정하기
-              </Button>
-            ) : (
-              <Button
-                variant="primary"
-                size="lg"
-                fullWidth
-                loading={isSavingStrategy}
-                type="submit"
-                form="zr-inline-zone-form"
-              >
-                전략 설정 저장하기
-              </Button>
-            )
-          ) : undefined
-        }
-      >
-        {!activeAccount ? (
-          <EmptyState
-            title="연결된 계좌가 없어요"
-            description="상단 계좌 범위에서 계좌를 선택하면 포지션과 전략 요약을 확인할 수 있어요."
+      {/* Tab 3: Orderbook Inline Panel */}
+      {activeTab === 'orderbook' && (
+        <div className="zr-tab-panel" data-testid="symbol-orderbook-panel">
+          <OrderbookView
+            symbol={symbol}
+            compact
+            onOpenFullScreen={() => navigate(`/markets/${symbol}/orderbook`)}
           />
-        ) : (
-          <div className="zr-stack-md">
-            {/* Current Position Legs */}
-            <div className="zr-stack-sm">
-              <p className="ds-type-t4">현재 보유 포지션</p>
-              {!pairPosition?.long && !pairPosition?.short ? (
-                <Card variant="subtle" padding="compact">
-                  <p className="ds-type-body2 ds-fg-secondary">
-                    현재 이 종목으로 보유 중인 포지션이 없어요.
-                  </p>
-                </Card>
-              ) : (
-                <div className="zr-stack-sm">
-                  {pairPosition.long && (
-                    <Card variant="subtle" padding="compact">
-                      <div className="zr-row-between">
-                        <Badge tone="success" size="sm">
-                          롱 (LONG)
-                        </Badge>
-                        <span
-                          className={`ds-type-body2 ds-tabular-nums ${
-                            longPnl && longPnl.gt(0)
-                              ? 'ds-fg-success'
-                              : longPnl && longPnl.lt(0)
-                                ? 'ds-fg-danger'
-                                : 'ds-fg-primary'
-                          }`}
-                          style={{ fontWeight: 600 }}
-                        >
-                          {longPnl ? formatSignedUsdt(longPnl) : '-'}
-                        </span>
-                      </div>
-                      <div className="zr-row-between ds-type-caption1 ds-fg-secondary ds-tabular-nums">
-                        <span>진입가 {formatPrice(symbol, pairPosition.long.entry_price)}</span>
-                        <span>수량 {formatQty(pairPosition.long.quantity, 4)}</span>
-                      </div>
-                    </Card>
-                  )}
+        </div>
+      )}
 
-                  {pairPosition.short && (
-                    <Card variant="subtle" padding="compact">
-                      <div className="zr-row-between">
-                        <Badge tone="danger" size="sm">
-                          숏 (SHORT)
-                        </Badge>
-                        <span
-                          className={`ds-type-body2 ds-tabular-nums ${
-                            shortPnl && shortPnl.gt(0)
-                              ? 'ds-fg-success'
-                              : shortPnl && shortPnl.lt(0)
-                                ? 'ds-fg-danger'
-                                : 'ds-fg-primary'
-                          }`}
-                          style={{ fontWeight: 600 }}
-                        >
-                          {shortPnl ? formatSignedUsdt(shortPnl) : '-'}
-                        </span>
-                      </div>
-                      <div className="zr-row-between ds-type-caption1 ds-fg-secondary ds-tabular-nums">
-                        <span>진입가 {formatPrice(symbol, pairPosition.short.entry_price)}</span>
-                        <span>수량 {formatQty(pairPosition.short.quantity, 4)}</span>
-                      </div>
-                    </Card>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Strategy Config Section */}
-            <div className="zr-stack-sm">
-              <div className="zr-row-between">
-                <p className="ds-type-t4">적용 전략</p>
-                <Badge tone={symbolStrategyType === 'trend' ? 'brand' : 'success'} size="md">
-                  {symbolStrategyType === 'trend' ? '추세추종 (Trend)' : '존리커버리 (Zone)'}
-                </Badge>
-              </div>
-
-              {symbolStrategyType === 'trend' ? (
-                <Card variant="subtle" padding="compact">
-                  <div className="zr-strat-kv-grid ds-tabular-nums">
-                    <div className="zr-strat-kv">
-                      <span className="ds-type-caption2 ds-fg-tertiary">배치 유닛</span>
-                      <span className="ds-type-body1" style={{ fontWeight: 600 }}>
-                        {trendConfig?.allocated_units ?? '-'} U
-                      </span>
-                    </div>
-                    <div className="zr-strat-kv">
-                      <span className="ds-type-caption2 ds-fg-tertiary">목표 수익률</span>
-                      <span className="ds-type-body1" style={{ fontWeight: 600 }}>
-                        {trendConfig ? `${trendConfig.trend_tp_pct}%` : '-'}
-                      </span>
-                    </div>
-                    <div className="zr-strat-kv">
-                      <span className="ds-type-caption2 ds-fg-tertiary">레버리지</span>
-                      <span className="ds-type-body1" style={{ fontWeight: 600 }}>
-                        {trendConfig?.leverage ??
-                          dashboard?.position_strategies?.[symbol]?.leverage ??
-                          5}
-                        x
-                      </span>
-                    </div>
-                    <div className="zr-strat-kv">
-                      <span className="ds-type-caption2 ds-fg-tertiary">다음 마감봉</span>
-                      <span className="ds-type-body1" style={{ fontWeight: 600 }}>
-                        {nextTrendClose.formattedKst}
-                      </span>
-                    </div>
-                  </div>
-                  <p className="ds-type-caption1 ds-fg-secondary">
-                    추세추종 종목은 읽기 전용으로 표시돼요. 세부 파라미터는 자본·전략 배분 화면에서
-                    바꿀 수 있어요.
-                  </p>
-                </Card>
-              ) : canInlineEditZone ? (
-                <form
-                  id="zr-inline-zone-form"
-                  className="zr-stack-sm"
-                  onSubmit={handleSaveInlineZoneSettings}
-                >
-                  <div className="zr-strat-kv-grid">
-                    <TextField
-                      label="배치 유닛"
-                      unit="U"
-                      tabularNums
-                      value={editUnits}
-                      onChange={(e) => setEditUnits(e.target.value)}
-                    />
-                    <TextField
-                      label="존 갭"
-                      unit="%"
-                      tabularNums
-                      value={editGapPct}
-                      onChange={(e) => setEditGapPct(e.target.value)}
-                    />
-                    <TextField
-                      label="목표 수익률"
-                      unit="%"
-                      tabularNums
-                      value={editTpPct}
-                      onChange={(e) => setEditTpPct(e.target.value)}
-                    />
-                    <TextField
-                      label="마틴게일 배수"
-                      unit="x"
-                      tabularNums
-                      value={editMartingale}
-                      onChange={(e) => setEditMartingale(e.target.value)}
-                    />
-                  </div>
-                </form>
-              ) : (
-                <div className="zr-strat-kv-grid ds-tabular-nums">
-                  <div className="zr-strat-kv">
-                    <span className="ds-type-caption2 ds-fg-tertiary">배치 유닛</span>
-                    <span className="ds-type-body1" style={{ fontWeight: 600 }}>
-                      {zoneConfig?.allocated_units ?? '-'} U
-                    </span>
-                  </div>
-                  <div className="zr-strat-kv">
-                    <span className="ds-type-caption2 ds-fg-tertiary">존 갭</span>
-                    <span className="ds-type-body1" style={{ fontWeight: 600 }}>
-                      {zoneConfig ? `${zoneConfig.zone_gap_pct}%` : '-'}
-                    </span>
-                  </div>
-                  <div className="zr-strat-kv">
-                    <span className="ds-type-caption2 ds-fg-tertiary">목표 수익률</span>
-                    <span className="ds-type-body1" style={{ fontWeight: 600 }}>
-                      {zoneConfig ? `${zoneConfig.target_profit_pct}%` : '-'}
-                    </span>
-                  </div>
-                  <div className="zr-strat-kv">
-                    <span className="ds-type-caption2 ds-fg-tertiary">마틴게일 배수</span>
-                    <span className="ds-type-body1" style={{ fontWeight: 600 }}>
-                      {zoneConfig ? `${zoneConfig.martingale_multiplier}x` : '-'}
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {/* Martingale 1~3 Step Preview for Zone strategy */}
-              {symbolStrategyType === 'zone' && (
-                <div className="zr-stack-sm">
-                  <div className="zr-row-between">
-                    <span className="ds-type-caption1 ds-fg-secondary">
-                      1~3차 마틴게일 투입 미리보기
-                    </span>
-                    <span className="ds-type-caption2 ds-fg-tertiary ds-tabular-nums">
-                      1유닛 = {formatUsdt(unitUsdtDec, 0)}
-                    </span>
-                  </div>
-                  <div className="zr-martingale-list">
-                    {martingalePreview.map((item) => (
-                      <div key={item.step} className="zr-martingale-row ds-tabular-nums">
-                        <span className="ds-fg-secondary">{item.step}차 추가 진입</span>
-                        <span style={{ fontWeight: 600 }}>
-                          {item.units.toFixed(2)} U · {formatUsdt(item.budgetUsdt, 2)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {isAdmin && symbolStrategyType === 'zone' && dashboard?.split_strategies && (
-                <p className="ds-type-caption1 ds-fg-tertiary">
-                  분리 전략 모드가 켜져 있어요. 아래 버튼을 누르면 자본·전략 배분 화면에서 안전하게
-                  수정할 수 있어요.
-                </p>
-              )}
-            </div>
-          </div>
-        )}
-      </BottomSheet>
+      {/* Tab 4: Symbol Recent Fills Inline Panel */}
+      {activeTab === 'fills' && (
+        <SymbolFillsPanel
+          symbol={symbol}
+          activeAccount={activeAccount}
+          fills={symbolFills}
+          onOpenAllFills={() => navigate(`/activity/fills?symbol=${encodeURIComponent(symbol)}`)}
+        />
+      )}
     </div>
   );
 }

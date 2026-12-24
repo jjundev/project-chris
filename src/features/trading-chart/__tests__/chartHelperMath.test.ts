@@ -5,6 +5,7 @@ import {
   buildInflectionPointInspection,
   buildTradingCandleInspection,
   clampCaretX,
+  formatCandleDateLabelKst,
   formatCandleTimeKst,
 } from '../chartHelperMath';
 
@@ -13,13 +14,15 @@ describe('chartHelperMath pure helpers', () => {
     // 2026-01-01 00:00:00 UTC === 2026-01-01 09:00 KST
     const utcMidnight = Date.UTC(2026, 0, 1, 0, 0, 0) / 1000;
     expect(formatCandleTimeKst(utcMidnight)).toBe('01-01 09:00 KST');
+    expect(formatCandleDateLabelKst(utcMidnight, '15m')).toBe('2026.01.01 09:00');
+    expect(formatCandleDateLabelKst(utcMidnight, '1d')).toBe('2026.01.01');
   });
 
-  it('builds TradingCandleInspection with OHLC, candle %, grouped fills, and nearest strategy level', () => {
+  it('builds TradingCandleInspection with OHLC, volume, candle %, grouped fills, and nearest strategy level', () => {
     const candles: CandleBar[] = [
-      { time: 1_700_000_000, open: 100, high: 106, low: 99, close: 105 },
-      { time: 1_700_000_900, open: 105, high: 112, low: 104, close: 110 },
-      { time: 1_700_001_800, open: 110, high: 115, low: 108, close: 112 },
+      { time: 1_700_000_000, open: 100, high: 106, low: 99, close: 105, volume: 420 },
+      { time: 1_700_000_900, open: 105, high: 112, low: 104, close: 110, volume: 1250.5 },
+      { time: 1_700_001_800, open: 110, high: 115, low: 108, close: 112, volume: 980 },
     ];
 
     const fills: FillRecord[] = [
@@ -77,11 +80,14 @@ describe('chartHelperMath pure helpers', () => {
       candles,
       fills,
       strategyLines,
+      '15m',
     );
 
     expect(result).not.toBeNull();
     expect(result?.open).toBe(105);
     expect(result?.close).toBe(110);
+    expect(result?.volume).toBe(1250.5);
+    expect(result?.dateLabel).toMatch(/^\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}$/);
     expect(result?.changePct).toBeCloseTo(((110 - 105) / 105) * 100, 4);
     expect(result?.fills.map((f) => f.id)).toEqual(['f1', 'f2']);
     expect(result?.nearestLevel?.label).toBe('익절 기준가 (TP)');

@@ -263,6 +263,7 @@ export function computeOrderbookLevels(
 
 export interface ChartThemeColors {
   background: string;
+  canvasBackground: string;
   textPrimary: string;
   textTertiary: string;
   borderSubtle: string;
@@ -272,9 +273,164 @@ export interface ChartThemeColors {
   brand: string;
   info: string;
   warning: string;
+  volumeDefault: string;
+  volumeActive: string;
+}
+
+export interface PeriodDeltaResult {
+  delta: Decimal;
+  deltaPct: Decimal;
+  basePrice: Decimal;
+  direction: 'up' | 'down' | 'flat';
+}
+
+/**
+ * Computes price delta and % change from the first loaded candle's open (or close)
+ * to the current price, matching Toss's timeframe-linked period delta subtitle.
+ */
+export function computePeriodDelta(
+  candles: readonly CandleBar[],
+  currentPrice: NumericLike,
+): PeriodDeltaResult | null {
+  if (candles.length === 0 || !isValidNumeric(currentPrice)) return null;
+  const first = candles[0];
+  const baseRaw = Number.isFinite(first.open) && first.open > 0 ? first.open : first.close;
+  if (!Number.isFinite(baseRaw) || baseRaw <= 0) return null;
+
+  const basePrice = toDec(baseRaw);
+  const cur = toDec(currentPrice);
+  const delta = cur.minus(basePrice);
+  const deltaPct = delta.div(basePrice).times(100);
+  const direction: PeriodDeltaResult['direction'] = delta.gt(0)
+    ? 'up'
+    : delta.lt(0)
+      ? 'down'
+      : 'flat';
+
+  return { delta, deltaPct, basePrice, direction };
+}
+
+export interface VisibleHighLow {
+  highBar: CandleBar;
+  lowBar: CandleBar;
+}
+
+/**
+ * Finds the highest-high and lowest-low bars inside the currently visible time range
+ * (falling back to all loaded candles when no range is provided or matched).
+ */
+export function findVisibleHighLow(
+  candles: readonly CandleBar[],
+  visibleFromTime: number | null,
+  visibleToTime: number | null,
+): VisibleHighLow | null {
+  if (candles.length === 0) return null;
+
+  const hasRange =
+    visibleFromTime !== null &&
+    visibleToTime !== null &&
+    Number.isFinite(visibleFromTime) &&
+    Number.isFinite(visibleToTime);
+
+  const subset = hasRange
+    ? candles.filter((c) => c.time >= visibleFromTime && c.time <= visibleToTime)
+    : candles;
+
+  const target = subset.length > 0 ? subset : candles;
+
+  let highBar = target[0];
+  let lowBar = target[0];
+
+  for (let i = 1; i < target.length; i += 1) {
+    const bar = target[i];
+    if (bar.high >= highBar.high) {
+      highBar = bar;
+    }
+    if (bar.low <= lowBar.low) {
+      lowBar = bar;
+    }
+  }
+
+  return { highBar, lowBar };
+}
+
+export interface TooltipPlacement {
+  side: 'left' | 'right';
+  leftPx: number;
+}
+
+/**
+ * Computes Toss-style auto-flipping horizontal placement for the floating OHLCV scrub card:
+ * - Crosshair on right half -> card sits to the left of crosshair
+ * - Crosshair on left half -> card sits to the right of crosshair
+ * Always clamped cleanly within `[edgePadPx, containerWidth - cardWidth - edgePadPx]`.
+ */
+export function computeTooltipSide(
+  crosshairX: number,
+  containerWidth: number,
+  cardWidth = 176,
+  gapPx = 14,
+  edgePadPx = 8,
+): TooltipPlacement {
+  const safeWidth = Math.max(cardWidth + edgePadPx * 2, containerWidth);
+  const maxLeft = Math.max(edgePadPx, safeWidth - cardWidth - edgePadPx);
+
+  if (crosshairX >= safeWidth * 0.5) {
+    const rawLeft = crosshairX - gapPx - cardWidth;
+    return {
+      side: 'left',
+      leftPx: Math.min(maxLeft, Math.max(edgePadPx, rawLeft)),
+    };
+  }
+
+  const rawLeft = crosshairX + gapPx;
+  return {
+    side: 'right',
+    leftPx: Math.min(maxLeft, Math.max(edgePadPx, rawLeft)),
+  };
+}
+
+/**
+ * Formats candle volume compactly in Korean financial units (`억` / `만` / comma-separated).
+ */
+export function formatCompactVolume(volume: number | null | undefined): string {
+  if (volume === null || volume === undefined || !Number.isFinite(volume) || volume < 0) {
+    return '-';
+  }
+  if (volume === 0) return '0';
+  if (volume >= 100_000_000) {
+    return `${(volume / 100_000_000).toFixed(2).replace(/\.?0+$/, '')}억`;
+  }
+  if (volume >= 10_000) {
+    return `${(volume / 10_000).toFixed(2).replace(/\.?0+$/, '')}만`;
+  }
+  if (volume >= 1_000) {
+    return Math.round(volume).toLocaleString('en-US');
+  }
+  if (volume >= 1) {
+    return Number(volume.toFixed(2)).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
+  return volume.toFixed(4).replace(/\.?0+$/, '');
 }
 
 const RGB_OR_HEX_RE = /^(#[0-9a-f]{3,8}|rgba?\([^)]+\))$/i;
+
+function withCanvasAlpha(color: string, alpha: number): string {
+  const clamped = Math.max(0, Math.min(1, alpha));
+  const rgbMatch = color.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (rgbMatch) {
+    return `rgba(${rgbMatch[1]}, ${rgbMatch[2]}, ${rgbMatch[3]}, ${clamped})`;
+  }
+  const hexMatch = color.match(/^#([0-9a-f]{6})$/i);
+  if (hexMatch) {
+    const hex = hexMatch[1];
+    const r = parseInt(hex.slice(0, 2), 16);
+    const g = parseInt(hex.slice(2, 4), 16);
+    const b = parseInt(hex.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${clamped})`;
+  }
+  return color;
+}
 
 /**
  * Converts any resolved CSS color (including oklch(...) from Tier 2 tokens)
@@ -326,10 +482,14 @@ export function resolveChartThemeColors(resolvedTheme: 'light' | 'dark'): ChartT
     return normalizeCanvasColor(raw, resolvedTheme === 'dark' ? darkFallback : lightFallback);
   };
 
+  const textPrimary = readToken('--ds-color-fg-primary', 'rgb(21, 24, 33)', 'rgb(247, 248, 250)');
+  const textTertiary = readToken('--ds-color-fg-tertiary', 'rgb(98, 109, 130)', 'rgb(154, 163, 181)');
+
   return {
     background: readToken('--ds-color-bg-elevated', 'rgb(255, 255, 255)', 'rgb(35, 40, 51)'),
-    textPrimary: readToken('--ds-color-fg-primary', 'rgb(21, 24, 33)', 'rgb(247, 248, 250)'),
-    textTertiary: readToken('--ds-color-fg-tertiary', 'rgb(98, 109, 130)', 'rgb(154, 163, 181)'),
+    canvasBackground: readToken('--ds-color-bg-canvas', 'rgb(255, 255, 255)', 'rgb(16, 19, 26)'),
+    textPrimary,
+    textTertiary,
     borderSubtle: readToken('--ds-color-border-subtle', 'rgb(238, 240, 244)', 'rgb(35, 40, 51)'),
     borderStrong: readToken('--ds-color-border-strong', 'rgb(197, 204, 217)', 'rgb(75, 85, 104)'),
     success: readToken('--ds-color-fg-success', 'rgb(10, 112, 76)', 'rgb(52, 211, 153)'),
@@ -337,5 +497,7 @@ export function resolveChartThemeColors(resolvedTheme: 'light' | 'dark'): ChartT
     brand: readToken('--ds-color-fg-brand', 'rgb(40, 65, 199)', 'rgb(145, 162, 255)'),
     info: readToken('--ds-color-fg-info', 'rgb(3, 83, 130)', 'rgb(96, 165, 250)'),
     warning: readToken('--ds-color-fg-warning', 'rgb(146, 64, 14)', 'rgb(251, 191, 36)'),
+    volumeDefault: withCanvasAlpha(textTertiary, resolvedTheme === 'dark' ? 0.24 : 0.2),
+    volumeActive: withCanvasAlpha(textPrimary, resolvedTheme === 'dark' ? 0.72 : 0.62),
   };
 }
