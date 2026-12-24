@@ -1,0 +1,32 @@
+{
+  "id": "/project-chris/",
+  "name": "Zone Recovery",
+  "short_name": "Zone Recovery",
+  "description": "Zone Recovery 자동매매 모니터링 & 제어 웹앱",
+  "start_url": "/project-chris/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B0E14",
+  "theme_color": "#3653E6",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
