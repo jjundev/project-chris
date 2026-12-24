@@ -7,6 +7,19 @@
   word-break: keep-all;
 }
 
+.act-hub-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+}
+
+.act-hub-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+  min-width: 0;
+}
+
 .act-header-row {
   display: flex;
   align-items: center;
@@ -111,11 +124,27 @@
 }
 
 /* Symbol horizontal PnL strip */
+.act-symbol-strip-wrap {
+  position: relative;
+}
+
+.act-symbol-strip-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 28px;
+  pointer-events: none;
+  background: linear-gradient(to left, var(--ds-color-bg-canvas), transparent);
+}
+
 .act-symbol-strip {
   display: flex;
   gap: var(--ds-space-2);
   overflow-x: auto;
   scrollbar-width: none;
+  padding-right: var(--ds-space-6);
   padding-bottom: var(--ds-space-0-5);
 }
 
@@ -389,6 +418,13 @@
 }
 
 @media (min-width: 768px) {
+  .act-hub-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--ds-space-4);
+  }
+
   .act-kpi-grid--four {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }

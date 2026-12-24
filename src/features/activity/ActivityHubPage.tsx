@@ -311,264 +311,270 @@ export function ActivityHubPage() {
         <div className="act-loading-box ds-type-body2">기록 데이터를 불러오고 있어요</div>
       )}
 
-      {tab === 'all' && pnlSummary && (
-        <>
-          <Card variant="subtle" padding="compact">
-            <div className="zr-row-between">
-              <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-0-5)' }}>
-                <span className="ds-type-caption1 ds-fg-secondary">기준 원금</span>
-                <span className="ds-type-t4 ds-tabular-nums">
-                  {formatUsdt(resolvedPrincipal.value, 2)} USDT
-                </span>
-              </div>
-              {isAdmin && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  leftIcon={<Pencil size={14} aria-hidden="true" />}
-                  onClick={openPrincipalSheet}
-                >
-                  기준 원금 편집
-                </Button>
-              )}
-            </div>
-          </Card>
-
-          <div className="act-kpi-grid act-kpi-grid--single-hero">
-            <Card variant="elevated" padding="compact" className="act-kpi-card">
-              <div className="zr-row-between">
-                <span className="act-kpi-label">총 순손익</span>
-                {netEquity && (
-                  <span className="act-kpi-sub ds-tabular-nums">
-                    실질 자산 {formatUsdt(netEquity, 2)} USDT
-                  </span>
-                )}
-              </div>
-              {pnlSummary.total_net_pnl === null ? (
-                <div className="zr-row">
-                  <Badge tone="warning" size="md">
-                    미확정
-                  </Badge>
-                </div>
-              ) : (
-                <p
-                  className={`act-kpi-value act-kpi-value--hero ds-tabular-nums ${getPnlToneClass(
-                    pnlSummary.total_net_pnl,
-                  )}`}
-                >
-                  {formatSignedUsdt(pnlSummary.total_net_pnl, 2)} USDT
-                </p>
-              )}
-            </Card>
-
-            <Card variant="elevated" padding="compact" className="act-kpi-card">
-              <span className="act-kpi-label">수익률</span>
-              {returnRatePct === null ? (
-                <Badge tone="warning">미확정</Badge>
-              ) : (
-                <p
-                  className={`act-kpi-value ds-tabular-nums ${getPnlToneClass(returnRatePct)}`}
-                >
-                  {formatPercent(returnRatePct, 2)}
-                </p>
-              )}
-              <span className="act-kpi-sub">기준 원금 대비</span>
-            </Card>
-
-            <Card variant="elevated" padding="compact" className="act-kpi-card">
-              <span className="act-kpi-label">실현 순손익</span>
-              <p
-                className={`act-kpi-value ds-tabular-nums ${getPnlToneClass(
-                  pnlSummary.net_realized_pnl,
-                )}`}
-              >
-                {formatSignedUsdt(pnlSummary.net_realized_pnl, 2)} USDT
-              </p>
-              <span className="act-kpi-sub ds-tabular-nums">
-                총 실현 {formatSignedUsdt(pnlSummary.gross_realized_pnl, 2)}
-              </span>
-            </Card>
-
-            <Card variant="elevated" padding="compact" className="act-kpi-card">
-              <span className="act-kpi-label">수수료·펀딩비</span>
-              <p className="act-kpi-value ds-tabular-nums">
-                {formatUsdt(pnlSummary.total_commission_paid, 2)} USDT
-              </p>
-              <span className="act-kpi-sub ds-tabular-nums">
-                펀딩 {formatSignedUsdt(pnlSummary.funding_fee, 2)} USDT
-              </span>
-            </Card>
-
-            <Card variant="elevated" padding="compact" className="act-kpi-card">
-              <span className="act-kpi-label">체결 거래량·건수</span>
-              <p className="act-kpi-value ds-tabular-nums">
-                {formatUsdt(fillsVolume, 0)} USDT
-              </p>
-              <span className="act-kpi-sub ds-tabular-nums">
-                누적 {pnlSummary.fill_count}건 · 최근 체결 100건 기준
-              </span>
-            </Card>
-          </div>
-
-          {symbolPnlEntries.length > 0 && (
-            <section className="zr-stack-sm" aria-label="종목별 손익">
-              <h2 className="zr-section-title">종목별 손익</h2>
-              <div className="zr-scroll-x act-symbol-strip">
-                {symbolPnlEntries.map((item) => {
-                  const combined = toDec(item.realized_net).plus(toDec(item.open_net));
-                  return (
-                    <button
-                      key={item.symbol}
-                      type="button"
-                      className="act-symbol-chip"
-                      onClick={() => navigate(`/activity/fills?symbol=${encodeURIComponent(item.symbol)}`)}
+      <div className="act-hub-grid">
+        <div className="act-hub-col">
+          {tab === 'all' && pnlSummary && (
+            <>
+              <Card variant="subtle" padding="compact">
+                <div className="zr-row-between">
+                  <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-0-5)' }}>
+                    <span className="ds-type-caption1 ds-fg-secondary">기준 원금</span>
+                    <span className="ds-type-t4 ds-tabular-nums">
+                      {formatUsdt(resolvedPrincipal.value, 2)} USDT
+                    </span>
+                  </div>
+                  {isAdmin && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      leftIcon={<Pencil size={14} aria-hidden="true" />}
+                      onClick={openPrincipalSheet}
                     >
-                      <SymbolBadge symbol={item.symbol} size="sm" />
-                      <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-0-5)' }}>
-                        <span className="ds-type-caption1" style={{ fontWeight: 600 }}>
-                          {formatSymbolDisplay(item.symbol)}
-                        </span>
-                        <span
-                          className={`ds-type-caption2 ds-tabular-nums ${getPnlToneClass(combined)}`}
-                        >
-                          {formatSignedUsdt(combined, 2)} USDT
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-        </>
-      )}
+                      기준 원금 편집
+                    </Button>
+                  )}
+                </div>
+              </Card>
 
-      {tab !== 'all' && strategyData && (
-        <div className="zr-stack-md">
-          {strategyData.truncated && (
-            <div role="status" className="act-banner act-banner--warning">
-              <div className="act-banner-body">
-                <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-                <p className="ds-type-caption1">최근 기록 일부만 집계되었어요 (상한 도달)</p>
-              </div>
-            </div>
-          )}
-
-          <div className="act-kpi-grid">
-            <Card variant="elevated" padding="compact" className="act-kpi-card">
-              <span className="act-kpi-label">순실현손익</span>
-              <p
-                className={`act-kpi-value ds-tabular-nums ${getPnlToneClass(
-                  strategyData.summary.net_realized_pnl,
-                )}`}
-              >
-                {formatSignedUsdt(strategyData.summary.net_realized_pnl, 2)} USDT
-              </p>
-            </Card>
-            <Card variant="elevated" padding="compact" className="act-kpi-card">
-              <span className="act-kpi-label">실현손익</span>
-              <p
-                className={`act-kpi-value ds-tabular-nums ${getPnlToneClass(
-                  strategyData.summary.realized_pnl,
-                )}`}
-              >
-                {formatSignedUsdt(strategyData.summary.realized_pnl, 2)} USDT
-              </p>
-            </Card>
-            <Card variant="elevated" padding="compact" className="act-kpi-card">
-              <span className="act-kpi-label">거래 수수료</span>
-              <p className="act-kpi-value ds-tabular-nums">
-                {formatUsdt(strategyData.summary.commission, 2)} USDT
-              </p>
-            </Card>
-            <Card variant="elevated" padding="compact" className="act-kpi-card">
-              <span className="act-kpi-label">펀딩 손익</span>
-              <p
-                className={`act-kpi-value ds-tabular-nums ${getPnlToneClass(
-                  strategyData.summary.funding,
-                )}`}
-              >
-                {formatSignedUsdt(strategyData.summary.funding, 2)} USDT
-              </p>
-            </Card>
-          </div>
-
-          <Card variant="elevated" padding="compact">
-            <div className="zr-row-between">
-              <h2 className="zr-section-title">전략별 최근 체결</h2>
-              <span className="ds-type-caption2 ds-fg-tertiary ds-tabular-nums">
-                체결 {strategyData.fills.length}건 · 포지션 {strategyData.positions.length}종목
-              </span>
-            </div>
-            {strategyData.fills.length === 0 ? (
-              <EmptyState
-                icon={<FileText size={22} />}
-                title="아직 체결 기록이 없어요"
-                description="이 전략으로 체결이 발생하면 이곳에 집계돼요."
-              />
-            ) : (
-              <div className="zr-stack-sm">
-                {strategyData.fills.slice(0, 5).map((fill) => (
-                  <ListRow
-                    key={fill.id}
-                    compact
-                    left={<SymbolBadge symbol={fill.symbol} size="sm" />}
-                    title={
-                      <span className="zr-row">
-                        <span>{formatSymbolDisplay(fill.symbol)}</span>
-                        <Badge tone={fill.position_side === 'LONG' ? 'success' : 'danger'}>
-                          {fill.position_side}
-                        </Badge>
+              <div className="act-kpi-grid act-kpi-grid--single-hero">
+                <Card variant="elevated" padding="compact" className="act-kpi-card">
+                  <div className="zr-row-between">
+                    <span className="act-kpi-label">총 순손익</span>
+                    {netEquity && (
+                      <span className="act-kpi-sub ds-tabular-nums">
+                        실질 자산 {formatUsdt(netEquity, 2)} USDT
                       </span>
-                    }
-                    subtitle={
-                      <span className="ds-tabular-nums">
-                        {formatPrice(fill.symbol, fill.price)} · 수량 {formatQty(fill.quantity)} ·{' '}
-                        {formatKstTime(fill.event_time)}
-                      </span>
-                    }
-                    right={
-                      isFillNetUnconfirmed(fill) ? (
-                        <Badge tone="warning">미확정</Badge>
-                      ) : fill.net_realized_pnl !== null ? (
-                        <span
-                          className={`ds-type-body2 ds-tabular-nums ${getPnlToneClass(
-                            fill.net_realized_pnl,
-                          )}`}
-                          style={{ fontWeight: 600 }}
-                        >
-                          {formatSignedUsdt(fill.net_realized_pnl, 2)}
-                        </span>
-                      ) : (
-                        <Badge tone="neutral">진입</Badge>
-                      )
-                    }
+                    )}
+                  </div>
+                  {pnlSummary.total_net_pnl === null ? (
+                    <div className="zr-row">
+                      <Badge tone="warning" size="md">
+                        미확정
+                      </Badge>
+                    </div>
+                  ) : (
+                    <p
+                      className={`act-kpi-value act-kpi-value--hero ds-tabular-nums ${getPnlToneClass(
+                        pnlSummary.total_net_pnl,
+                      )}`}
+                    >
+                      {formatSignedUsdt(pnlSummary.total_net_pnl, 2)} USDT
+                    </p>
+                  )}
+                </Card>
+
+                <Card variant="elevated" padding="compact" className="act-kpi-card">
+                  <span className="act-kpi-label">수익률</span>
+                  {returnRatePct === null ? (
+                    <Badge tone="warning">미확정</Badge>
+                  ) : (
+                    <p
+                      className={`act-kpi-value ds-tabular-nums ${getPnlToneClass(returnRatePct)}`}
+                    >
+                      {formatPercent(returnRatePct, 2)}
+                    </p>
+                  )}
+                  <span className="act-kpi-sub">기준 원금 대비</span>
+                </Card>
+
+                <Card variant="elevated" padding="compact" className="act-kpi-card">
+                  <span className="act-kpi-label">실현 순손익</span>
+                  <p
+                    className={`act-kpi-value ds-tabular-nums ${getPnlToneClass(
+                      pnlSummary.net_realized_pnl,
+                    )}`}
+                  >
+                    {formatSignedUsdt(pnlSummary.net_realized_pnl, 2)} USDT
+                  </p>
+                  <span className="act-kpi-sub ds-tabular-nums">
+                    총 실현 {formatSignedUsdt(pnlSummary.gross_realized_pnl, 2)}
+                  </span>
+                </Card>
+
+                <Card variant="elevated" padding="compact" className="act-kpi-card">
+                  <span className="act-kpi-label">수수료·펀딩비</span>
+                  <p className="act-kpi-value ds-tabular-nums">
+                    {formatUsdt(pnlSummary.total_commission_paid, 2)} USDT
+                  </p>
+                  <span className="act-kpi-sub ds-tabular-nums">
+                    펀딩 {formatSignedUsdt(pnlSummary.funding_fee, 2)} USDT
+                  </span>
+                </Card>
+
+                <Card variant="elevated" padding="compact" className="act-kpi-card">
+                  <span className="act-kpi-label">체결 거래량·건수</span>
+                  <p className="act-kpi-value ds-tabular-nums">
+                    {formatUsdt(fillsVolume, 0)} USDT
+                  </p>
+                  <span className="act-kpi-sub ds-tabular-nums">
+                    누적 {pnlSummary.fill_count}건 · 최근 체결 100건 기준
+                  </span>
+                </Card>
+              </div>
+
+              {symbolPnlEntries.length > 0 && (
+                <section className="zr-stack-sm" aria-label="종목별 손익">
+                  <h2 className="zr-section-title">종목별 손익</h2>
+                  <div className="act-symbol-strip-wrap">
+                    <div className="zr-scroll-x act-symbol-strip">
+                      {symbolPnlEntries.map((item) => {
+                        const combined = toDec(item.realized_net).plus(toDec(item.open_net));
+                        return (
+                          <button
+                            key={item.symbol}
+                            type="button"
+                            className="act-symbol-chip"
+                            onClick={() => navigate(`/activity/fills?symbol=${encodeURIComponent(item.symbol)}`)}
+                          >
+                            <SymbolBadge symbol={item.symbol} size="sm" />
+                            <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-0-5)' }}>
+                              <span className="ds-type-caption1" style={{ fontWeight: 600 }}>
+                                {formatSymbolDisplay(item.symbol)}
+                              </span>
+                              <span
+                                className={`ds-type-caption2 ds-tabular-nums ${getPnlToneClass(combined)}`}
+                              >
+                                {formatSignedUsdt(combined, 2)} USDT
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </section>
+              )}
+            </>
+          )}
+
+          {tab !== 'all' && strategyData && (
+            <div className="zr-stack-md">
+              {strategyData.truncated && (
+                <div role="status" className="act-banner act-banner--warning">
+                  <div className="act-banner-body">
+                    <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                    <p className="ds-type-caption1">최근 기록 일부만 집계되었어요 (상한 도달)</p>
+                  </div>
+                </div>
+              )}
+
+              <div className="act-kpi-grid">
+                <Card variant="elevated" padding="compact" className="act-kpi-card">
+                  <span className="act-kpi-label">순실현손익</span>
+                  <p
+                    className={`act-kpi-value ds-tabular-nums ${getPnlToneClass(
+                      strategyData.summary.net_realized_pnl,
+                    )}`}
+                  >
+                    {formatSignedUsdt(strategyData.summary.net_realized_pnl, 2)} USDT
+                  </p>
+                </Card>
+                <Card variant="elevated" padding="compact" className="act-kpi-card">
+                  <span className="act-kpi-label">실현손익</span>
+                  <p
+                    className={`act-kpi-value ds-tabular-nums ${getPnlToneClass(
+                      strategyData.summary.realized_pnl,
+                    )}`}
+                  >
+                    {formatSignedUsdt(strategyData.summary.realized_pnl, 2)} USDT
+                  </p>
+                </Card>
+                <Card variant="elevated" padding="compact" className="act-kpi-card">
+                  <span className="act-kpi-label">거래 수수료</span>
+                  <p className="act-kpi-value ds-tabular-nums">
+                    {formatUsdt(strategyData.summary.commission, 2)} USDT
+                  </p>
+                </Card>
+                <Card variant="elevated" padding="compact" className="act-kpi-card">
+                  <span className="act-kpi-label">펀딩 손익</span>
+                  <p
+                    className={`act-kpi-value ds-tabular-nums ${getPnlToneClass(
+                      strategyData.summary.funding,
+                    )}`}
+                  >
+                    {formatSignedUsdt(strategyData.summary.funding, 2)} USDT
+                  </p>
+                </Card>
+              </div>
+
+              <Card variant="elevated" padding="compact">
+                <div className="zr-row-between">
+                  <h2 className="zr-section-title">전략별 최근 체결</h2>
+                  <span className="ds-type-caption2 ds-fg-tertiary ds-tabular-nums">
+                    체결 {strategyData.fills.length}건 · 포지션 {strategyData.positions.length}종목
+                  </span>
+                </div>
+                {strategyData.fills.length === 0 ? (
+                  <EmptyState
+                    icon={<FileText size={22} />}
+                    title="아직 체결 기록이 없어요"
+                    description="이 전략으로 체결이 발생하면 이곳에 집계돼요."
                   />
-                ))}
-              </div>
-            )}
-          </Card>
+                ) : (
+                  <div className="zr-stack-sm">
+                    {strategyData.fills.slice(0, 5).map((fill) => (
+                      <ListRow
+                        key={fill.id}
+                        compact
+                        left={<SymbolBadge symbol={fill.symbol} size="sm" />}
+                        title={
+                          <span className="zr-row">
+                            <span>{formatSymbolDisplay(fill.symbol)}</span>
+                            <Badge tone={fill.position_side === 'LONG' ? 'success' : 'danger'}>
+                              {fill.position_side}
+                            </Badge>
+                          </span>
+                        }
+                        subtitle={
+                          <span className="ds-tabular-nums">
+                            {formatPrice(fill.symbol, fill.price)} · 수량 {formatQty(fill.quantity)} ·{' '}
+                            {formatKstTime(fill.event_time)}
+                          </span>
+                        }
+                        right={
+                          isFillNetUnconfirmed(fill) ? (
+                            <Badge tone="warning">미확정</Badge>
+                          ) : fill.net_realized_pnl !== null ? (
+                            <span
+                              className={`ds-type-body2 ds-tabular-nums ${getPnlToneClass(
+                                fill.net_realized_pnl,
+                              )}`}
+                              style={{ fontWeight: 600 }}
+                            >
+                              {formatSignedUsdt(fill.net_realized_pnl, 2)}
+                            </span>
+                          ) : (
+                            <Badge tone="neutral">진입</Badge>
+                          )
+                        }
+                      />
+                    ))}
+                  </div>
+                )}
+              </Card>
+            </div>
+          )}
         </div>
-      )}
 
-      <section className="zr-stack-sm" aria-label="세부 기록 메뉴">
-        <h2 className="zr-section-title">세부 기록</h2>
-        <Card padding="compact">
-          <div className="zr-stack-sm">
-            {DRILLDOWN_ITEMS.map(({ to, title, subtitle, icon: Icon }) => (
-              <ListRow
-                key={to}
-                compact
-                left={<Icon size={20} className="ds-fg-secondary" aria-hidden="true" />}
-                title={title}
-                subtitle={subtitle}
-                showChevron
-                onClick={() => navigate(to)}
-              />
-            ))}
-          </div>
-        </Card>
-      </section>
+        <section className="zr-stack-sm act-hub-col" aria-label="세부 기록 메뉴">
+          <h2 className="zr-section-title">세부 기록</h2>
+          <Card padding="compact">
+            <div className="zr-stack-sm">
+              {DRILLDOWN_ITEMS.map(({ to, title, subtitle, icon: Icon }) => (
+                <ListRow
+                  key={to}
+                  compact
+                  left={<Icon size={20} className="ds-fg-secondary" aria-hidden="true" />}
+                  title={title}
+                  subtitle={subtitle}
+                  showChevron
+                  onClick={() => navigate(to)}
+                />
+              ))}
+            </div>
+          </Card>
+        </section>
+      </div>
 
       <BottomSheet
         open={principalSheetOpen}

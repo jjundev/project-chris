@@ -287,7 +287,7 @@ export function NotificationsPage() {
           onAction={() => void fetchNotifications(false)}
         />
       ) : (
-        <div className="zr-stack-md">
+        <div className="zr-settings-desktop-grid">
           {/* Telegram Card */}
           <Card variant="elevated">
             <div className="zr-row-between">
@@ -349,7 +349,7 @@ export function NotificationsPage() {
               </label>
               <select
                 id={telegramSelectId}
-                className="zr-select ds-tabular-nums"
+                className="zr-settings-select ds-tabular-nums"
                 value={telegramDraft.intervalMinutes}
                 onChange={(e) => {
                   dirtyRef.current.telegram = true;
@@ -439,7 +439,7 @@ export function NotificationsPage() {
               </label>
               <select
                 id={slackSelectId}
-                className="zr-select ds-tabular-nums"
+                className="zr-settings-select ds-tabular-nums"
                 value={slackDraft.intervalMinutes}
                 onChange={(e) => {
                   dirtyRef.current.slack = true;

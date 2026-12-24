@@ -7,6 +7,28 @@
   word-break: keep-all;
 }
 
+.zr-home-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+}
+
+.zr-home-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .zr-home-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: start;
+    gap: var(--ds-space-4);
+  }
+}
+
 /* Exception-First Status Banner */
 .zr-home-banner {
   border-radius: var(--ds-component-card-radius);

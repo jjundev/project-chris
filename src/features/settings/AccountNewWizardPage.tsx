@@ -139,7 +139,7 @@ export function AccountNewWizardPage() {
   };
 
   return (
-    <div className="zr-settings-page">
+    <div className="zr-settings-page zr-settings-form-narrow">
       <TopBar title="새 거래소 계정 연결" backTo="/settings/accounts" />
 
       {/* 2-Step Indicator */}

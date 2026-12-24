@@ -424,6 +424,14 @@ describe('Settings feature pages (S4-1 ~ S4-4)', () => {
 
       expect(screen.queryByRole('button', { name: /계정 추가/ })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /삭제/ })).not.toBeInTheDocument();
+
+      // Active account displays 현재 선택됨 badge without redundant disabled 선택됨 button
+      await waitFor(() => {
+        expect(screen.getByText('현재 선택됨')).toBeInTheDocument();
+      });
+      expect(screen.queryByRole('button', { name: '선택됨' })).not.toBeInTheDocument();
+      // Inactive account still provides 선택 button
+      expect(screen.getByRole('button', { name: '선택' })).toBeInTheDocument();
     });
 
     it('renders honest fallback for unvisited live accounts and cached runtime status for visited ones', async () => {

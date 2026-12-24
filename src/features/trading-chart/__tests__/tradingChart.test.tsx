@@ -194,6 +194,37 @@ describe('OrderbookView & SymbolDetailPage (S2-2, S2-2b, S2-3)', () => {
       askRows[askRows.length - 1].textContent?.split('.')[0].replace(/[^\d]/g, ''),
     );
     expect(firstPrice).toBeGreaterThan(lastPrice);
+
+    // Explicit column alignment classes and transform-based depth bar
+    expect(askRows[0].querySelector('.zr-orderbook-col-price')).toBeInTheDocument();
+    expect(askRows[0].querySelector('.zr-orderbook-col-qty')).toBeInTheDocument();
+    expect(askRows[0].querySelector('.zr-orderbook-col-cum')).toBeInTheDocument();
+    const depthEl = askRows[0].querySelector('.zr-orderbook-depth') as HTMLElement | null;
+    expect(depthEl?.style.transform).toMatch(/^scaleX\(/);
+  });
+
+  it('renders 2x3 strategy level summary strip, label toggle, and hides TopBar sticky price at top', async () => {
+    renderSymbolDetail('/markets/BTCUSDT');
+
+    const strip = await screen.findByTestId('strategy-level-strip');
+    expect(strip).toHaveTextContent('롱 익절');
+    expect(strip).toHaveTextContent('숏 익절');
+    expect(strip).toHaveTextContent('롱 물타기');
+    expect(strip).toHaveTextContent('숏 물타기');
+    expect(strip).toHaveTextContent('롱 평단');
+    expect(strip).toHaveTextContent('숏 평단');
+
+    // Hero price is visible at top, so sticky TopBar price is NOT duplicated
+    expect(screen.queryByTestId('topbar-sticky-price')).not.toBeInTheDocument();
+
+    // Label toggle switches between 라벨 숨기기 and 라벨 보기
+    const toggleBtn = screen.getByRole('button', { name: '라벨 숨기기' });
+    expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(toggleBtn);
+    expect(screen.getByRole('button', { name: '라벨 보기' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 
   it('navigates to /settings/strategy when split_strategies is true (never calling PUT /settings)', async () => {

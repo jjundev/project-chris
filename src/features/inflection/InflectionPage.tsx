@@ -23,6 +23,7 @@ import {
   Info,
   Plus,
   Search,
+  SlidersHorizontal,
   Star,
   TrendingUp,
   X,
@@ -793,6 +794,7 @@ export function InflectionPage() {
           timeVisible: true,
           secondsVisible: false,
           borderColor: toRgba(chartPalette.borderDefault, 1),
+          rightOffset: 6,
         },
         crosshair: {
           vertLine: { color: toRgba(chartPalette.borderDefault, 0.9) },
@@ -1128,6 +1130,12 @@ export function InflectionPage() {
   }, [instruments, pickerQuery, favoritesOnly, favorites]);
 
   const favoriteSet = useMemo(() => new Set(favorites), [favorites]);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const activeRenderLabel =
+    RENDER_MODE_OPTIONS.find((opt) => opt.value === renderMode)?.label ?? '캔들+라인';
+  const activeScaleLabel = scaleMode === 'pct' ? '% 비교' : '파동';
+  const mobileFilterSummary = `${interval} · ${activeScaleLabel} · ${activeRenderLabel} · n=${windowN}`;
 
   return (
     <div className="inf-page">
@@ -1147,90 +1155,123 @@ export function InflectionPage() {
         }
       />
 
-      {/* Compact Control Strip */}
+      {/* Compact Control Strip (collapsed to 1-row summary + toggle on mobile <768px) */}
       <section className="inf-controls" aria-label="변곡점 차트 설정">
-        <div className="inf-controls-row">
-          <div className="inf-control-group" role="group" aria-label="타임프레임 선택">
-            <div className="inf-seg-group">
-              {INTERVAL_OPTIONS.map((tf) => (
-                <button
-                  key={tf}
-                  type="button"
-                  className="inf-seg-btn ds-tabular-nums"
-                  aria-pressed={interval === tf}
-                  onClick={() => setInterval(tf)}
-                >
-                  {tf}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="inf-control-group" role="group" aria-label="스케일 모드 선택">
-            <div className="inf-seg-group">
-              <button
-                type="button"
-                className="inf-seg-btn"
-                aria-pressed={scaleMode === 'wave'}
-                onClick={() => setScaleMode('wave')}
-              >
-                파동
-              </button>
-              <button
-                type="button"
-                className="inf-seg-btn"
-                aria-pressed={scaleMode === 'pct'}
-                onClick={() => setScaleMode('pct')}
-              >
-                % 비교
-              </button>
-            </div>
-          </div>
+        <div className="inf-mobile-bar">
+          <span
+            className="inf-mobile-summary ds-tabular-nums"
+            data-testid="inf-mobile-filter-summary"
+          >
+            {mobileFilterSummary}
+          </span>
+          <Button
+            variant={mobileFiltersOpen ? 'primary' : 'secondary'}
+            size="sm"
+            aria-expanded={mobileFiltersOpen}
+            aria-controls="inf-controls-body"
+            leftIcon={<SlidersHorizontal size={14} aria-hidden="true" />}
+            rightIcon={
+              mobileFiltersOpen ? (
+                <ChevronUp size={14} aria-hidden="true" />
+              ) : (
+                <ChevronDown size={14} aria-hidden="true" />
+              )
+            }
+            onClick={() => setMobileFiltersOpen((prev) => !prev)}
+          >
+            필터
+          </Button>
         </div>
 
-        <div className="inf-controls-row">
-          <div className="inf-control-group" role="group" aria-label="차트 표시 모드">
-            <div className="inf-seg-group">
-              {RENDER_MODE_OPTIONS.map((opt) => (
+        <div
+          id="inf-controls-body"
+          data-testid="inf-controls-body"
+          data-expanded={mobileFiltersOpen ? 'true' : 'false'}
+          className={`inf-controls-body ${mobileFiltersOpen ? 'inf-controls-body--open' : ''}`.trim()}
+        >
+          <div className="inf-controls-row">
+            <div className="inf-control-group" role="group" aria-label="타임프레임 선택">
+              <div className="inf-seg-group">
+                {INTERVAL_OPTIONS.map((tf) => (
+                  <button
+                    key={tf}
+                    type="button"
+                    className="inf-seg-btn ds-tabular-nums"
+                    aria-pressed={interval === tf}
+                    onClick={() => setInterval(tf)}
+                  >
+                    {tf}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="inf-control-group" role="group" aria-label="스케일 모드 선택">
+              <div className="inf-seg-group">
                 <button
-                  key={opt.value}
                   type="button"
                   className="inf-seg-btn"
-                  aria-pressed={renderMode === opt.value}
-                  onClick={() => setRenderMode(opt.value)}
+                  aria-pressed={scaleMode === 'wave'}
+                  onClick={() => setScaleMode('wave')}
                 >
-                  {opt.label}
+                  파동
                 </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="inf-control-group" role="group" aria-label="변곡 민감도 선택">
-            <div className="inf-seg-group">
-              {WINDOW_OPTIONS.map((opt) => (
                 <button
-                  key={opt.value}
                   type="button"
-                  className="inf-seg-btn ds-tabular-nums"
-                  aria-pressed={windowN === opt.value}
-                  onClick={() => setWindowN(opt.value)}
+                  className="inf-seg-btn"
+                  aria-pressed={scaleMode === 'pct'}
+                  onClick={() => setScaleMode('pct')}
                 >
-                  {opt.label}
+                  % 비교
                 </button>
-              ))}
+              </div>
             </div>
           </div>
 
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={isBackfilling}
-            disabled={isBackfillCapped || isInitialLoading}
-            leftIcon={<ArrowLeft size={15} aria-hidden="true" />}
-            onClick={() => void handleBackfill()}
-          >
-            {isBackfillCapped ? '최대 3,000봉 도달' : '과거'}
-          </Button>
+          <div className="inf-controls-row">
+            <div className="inf-control-group" role="group" aria-label="차트 표시 모드">
+              <div className="inf-seg-group">
+                {RENDER_MODE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className="inf-seg-btn"
+                    aria-pressed={renderMode === opt.value}
+                    onClick={() => setRenderMode(opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="inf-control-group" role="group" aria-label="변곡 민감도 선택">
+              <div className="inf-seg-group">
+                {WINDOW_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className="inf-seg-btn ds-tabular-nums"
+                    aria-pressed={windowN === opt.value}
+                    onClick={() => setWindowN(opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={isBackfilling}
+              disabled={isBackfillCapped || isInitialLoading}
+              leftIcon={<ArrowLeft size={15} aria-hidden="true" />}
+              onClick={() => void handleBackfill()}
+            >
+              {isBackfillCapped ? '최대 3,000봉 도달' : '과거'}
+            </Button>
+          </div>
         </div>
 
         {scaleMode === 'pct' && (

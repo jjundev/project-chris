@@ -9,10 +9,16 @@
 html {
   font-size: 100%;
   -webkit-text-size-adjust: 100%;
+  scrollbar-gutter: stable;
   background-color: var(--ds-color-bg-canvas);
   color: var(--ds-color-fg-primary);
   font-family: var(--ds-font-family-sans);
   line-height: var(--ds-type-body1-line-height);
+}
+
+::selection {
+  background-color: var(--ds-color-bg-brand-subtle);
+  color: var(--ds-color-fg-primary);
 }
 
 body {

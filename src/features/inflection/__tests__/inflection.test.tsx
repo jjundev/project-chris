@@ -463,4 +463,27 @@ describe('InflectionPage component', () => {
     ) as string[];
     expect(savedFavs).toContain('SOLUSDT');
   });
+
+  it('renders mobile 1-row filter summary and toggles filter panel open/closed', async () => {
+    renderInflectionPage('/inflection');
+
+    await waitFor(() => {
+      expect(screen.getByTestId('inf-mobile-filter-summary')).toHaveTextContent(
+        '15m · 파동 · 캔들+라인 · n=5',
+      );
+    });
+
+    const body = screen.getByTestId('inf-controls-body');
+    const filterBtn = screen.getByRole('button', { name: '필터', hidden: true });
+    expect(filterBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(body).toHaveAttribute('data-expanded', 'false');
+
+    fireEvent.click(filterBtn);
+    expect(filterBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(body).toHaveAttribute('data-expanded', 'true');
+
+    fireEvent.click(filterBtn);
+    expect(filterBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(body).toHaveAttribute('data-expanded', 'false');
+  });
 });

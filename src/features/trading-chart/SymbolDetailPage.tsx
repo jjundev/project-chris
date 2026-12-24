@@ -73,6 +73,7 @@ const BADGE_MIN_GAP_PX = 22;
 interface StrategyLineDef {
   id: string;
   label: string;
+  shortLabel: string;
   price: number;
   rawPrice: string;
   tone: 'success' | 'danger' | 'brand' | 'info' | 'warning';
@@ -127,6 +128,8 @@ export function SymbolDetailPage() {
 
   const [interval, setIntervalState] = useState<CandleInterval>('15m');
   const [fitAllLines, setFitAllLines] = useState(true);
+  const [showLineLabels, setShowLineLabels] = useState(true);
+  const [showTopBarPrice, setShowTopBarPrice] = useState(false);
   const [candles, setCandles] = useState<CandleBar[]>([]);
   const [isLoadingCandles, setIsLoadingCandles] = useState(true);
   const [candlesError, setCandlesError] = useState<string | null>(null);
@@ -153,6 +156,7 @@ export function SymbolDetailPage() {
   const [overlayBadges, setOverlayBadges] = useState<OverlayBadgeState[]>([]);
   const [zoneBand, setZoneBand] = useState<ZoneBandRect | null>(null);
 
+  const heroPriceRef = useRef<HTMLDivElement | null>(null);
   const chartHostRef = useRef<HTMLDivElement | null>(null);
   const chartApiRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
@@ -173,6 +177,29 @@ export function SymbolDetailPage() {
       setOverlayBadges([]);
       setZoneBand(null);
     }
+  }, [symbol]);
+
+  // Show compact price in TopBar only after the hero price strip scrolls out of view
+  useEffect(() => {
+    const target = heroPriceRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') {
+      setShowTopBarPrice(false);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          setShowTopBarPrice(!entry.isIntersecting);
+        }
+      },
+      { threshold: 0, rootMargin: '-64px 0px 0px 0px' },
+    );
+    observer.observe(target);
+    return () => {
+      observer.disconnect();
+    };
   }, [symbol]);
 
   // Countdown tick while Strategy Summary Sheet is open
@@ -364,6 +391,7 @@ export function SymbolDetailPage() {
     const pushLine = (
       id: string,
       label: string,
+      shortLabel: string,
       raw: string | null | undefined,
       tone: StrategyLineDef['tone'],
       dashed: boolean,
@@ -371,15 +399,15 @@ export function SymbolDetailPage() {
       if (!raw || !isValidNumeric(raw)) return;
       const num = Number(raw);
       if (!Number.isFinite(num) || num <= 0) return;
-      lines.push({ id, label, price: num, rawPrice: raw, tone, dashed });
+      lines.push({ id, label, shortLabel, price: num, rawPrice: raw, tone, dashed });
     };
 
-    pushLine('tp-long', '롱 익절', pairPosition.take_profit_long, 'success', true);
-    pushLine('tp-short', '숏 익절', pairPosition.take_profit_short, 'danger', true);
-    pushLine('add-long', '롱 물타기', pairPosition.add_long, 'info', true);
-    pushLine('add-short', '숏 물타기', pairPosition.add_short, 'warning', true);
-    pushLine('avg-long', '롱 평단', pairPosition.long?.entry_price, 'brand', false);
-    pushLine('avg-short', '숏 평단', pairPosition.short?.entry_price, 'danger', false);
+    pushLine('tp-long', '롱 익절', '롱익', pairPosition.take_profit_long, 'success', true);
+    pushLine('tp-short', '숏 익절', '숏익', pairPosition.take_profit_short, 'danger', true);
+    pushLine('add-long', '롱 물타기', '롱물', pairPosition.add_long, 'info', true);
+    pushLine('add-short', '숏 물타기', '숏물', pairPosition.add_short, 'warning', true);
+    pushLine('avg-long', '롱 평단', '롱평', pairPosition.long?.entry_price, 'brand', false);
+    pushLine('avg-short', '숏 평단', '숏평', pairPosition.short?.entry_price, 'danger', false);
 
     return lines;
   }, [pairPosition]);
@@ -414,6 +442,7 @@ export function SymbolDetailPage() {
       return {
         id: item.id,
         label: item.label,
+        shortLabel: item.shortLabel,
         price: item.price,
         rawPrice: item.rawPrice,
         tone: item.tone,
@@ -484,6 +513,7 @@ export function SymbolDetailPage() {
           borderColor: colors.borderStrong,
           timeVisible: true,
           secondsVisible: false,
+          rightOffset: 6,
         },
         crosshair: {
           vertLine: { color: colors.borderStrong },
@@ -911,7 +941,9 @@ export function SymbolDetailPage() {
   }, [pairPosition, currentPriceStr, markFresh]);
 
   return (
-    <div className="zr-symbol-page">
+    <div
+      className={`zr-symbol-page ${showTopBarPrice ? 'zr-symbol-page--price-sticky' : ''}`.trim()}
+    >
       <TopBar
         variant="sub"
         backTo="/markets"
@@ -920,8 +952,11 @@ export function SymbolDetailPage() {
             <SymbolBadge symbol={symbol} size="sm" />
             <span className="zr-symbol-topbar-meta">
               <span>{formatSymbolDisplay(symbol)}</span>
-              {currentPriceStr && (
-                <span className="ds-type-caption2 ds-fg-secondary ds-tabular-nums">
+              {showTopBarPrice && currentPriceStr && (
+                <span
+                  className="ds-type-caption2 ds-fg-secondary ds-tabular-nums"
+                  data-testid="topbar-sticky-price"
+                >
                   {formatPrice(symbol, currentPriceStr)} USDT
                 </span>
               )}
@@ -959,7 +994,7 @@ export function SymbolDetailPage() {
 
       {/* Live Price & Active Position Summary */}
       <div className="zr-stack-sm">
-        <div className="zr-symbol-price-strip">
+        <div ref={heroPriceRef} className="zr-symbol-price-strip">
           <div className="zr-row">
             <span className="ds-type-t1 ds-tabular-nums">
               {currentPriceStr ? formatPrice(symbol, currentPriceStr) : '-'}
@@ -1008,6 +1043,16 @@ export function SymbolDetailPage() {
         </div>
 
         <div className="zr-view-controls">
+          {strategyLines.length > 0 && (
+            <Button
+              variant={showLineLabels ? 'secondary' : 'ghost'}
+              size="sm"
+              aria-pressed={showLineLabels}
+              onClick={() => setShowLineLabels((prev) => !prev)}
+            >
+              {showLineLabels ? '라벨 숨기기' : '라벨 보기'}
+            </Button>
+          )}
           <Button
             variant={fitAllLines ? 'primary' : 'secondary'}
             size="sm"
@@ -1061,7 +1106,7 @@ export function SymbolDetailPage() {
             </div>
           )}
 
-          {/* Zone Shading + Non-Overlapping Right-Edge Badges */}
+          {/* Zone Shading + Non-Overlapping Left-Edge Micro-Tags */}
           <div className="zr-chart-overlay-layer" aria-hidden="true">
             {zoneBand && (
               <div
@@ -1069,20 +1114,56 @@ export function SymbolDetailPage() {
                 style={{ top: `${zoneBand.top}px`, height: `${zoneBand.height}px` }}
               />
             )}
-            {overlayBadges.map((badge) => (
-              <div
-                key={badge.id}
-                className={`zr-strategy-badge zr-strategy-badge--${badge.tone} ds-tabular-nums`}
-                style={{ top: `${badge.adjustedY}px` }}
-              >
-                <span>{badge.label}</span>
-                <span>{formatPrice(symbol, badge.rawPrice)}</span>
-                {badge.divergenceText && <span>{badge.divergenceText}</span>}
-              </div>
-            ))}
+            {showLineLabels &&
+              overlayBadges.map((badge) => (
+                <div
+                  key={badge.id}
+                  className={`zr-strategy-badge zr-strategy-badge--${badge.tone}`}
+                  style={{ top: `${badge.adjustedY}px` }}
+                >
+                  <span>{badge.shortLabel}</span>
+                </div>
+              ))}
           </div>
         </div>
       </div>
+
+      {/* 2x3 Strategy Reference Levels Summary Strip */}
+      {strategyLines.length > 0 && (
+        <section
+          className="zr-strategy-levels"
+          aria-label="전략 기준선 요약"
+          data-testid="strategy-level-strip"
+        >
+          {strategyLines.map((line) => {
+            const div = calcDivergencePct(line.rawPrice, currentPriceStr);
+            const divText = div ? formatPercent(div, 2, true) : '';
+            return (
+              <div key={line.id} className="zr-strategy-level-item">
+                <div className="zr-strategy-level-head">
+                  <span className="zr-strategy-level-label-wrap">
+                    <span
+                      className={`zr-strategy-level-dot zr-strategy-level-dot--${line.tone}`}
+                      aria-hidden="true"
+                    />
+                    <span className="zr-strategy-level-label">{line.label}</span>
+                  </span>
+                  {divText && (
+                    <span
+                      className={`zr-strategy-level-div ds-tabular-nums zr-strategy-level-div--${line.tone}`}
+                    >
+                      {divText}
+                    </span>
+                  )}
+                </div>
+                <span className="zr-strategy-level-price ds-tabular-nums">
+                  {formatPrice(symbol, line.rawPrice)}
+                </span>
+              </div>
+            );
+          })}
+        </section>
+      )}
 
       {/* Action Strip (1-Category Drill-down Triggers) */}
       <div className="zr-action-strip">

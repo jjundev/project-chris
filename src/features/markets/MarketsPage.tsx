@@ -522,7 +522,7 @@ export function MarketsPage() {
           }
         />
 
-        <div className="zr-chip-row" role="group" aria-label="빠른 검색 칩">
+        <div className="zr-markets-chip-row" role="group" aria-label="빠른 검색 칩">
           {QUICK_SEARCH_CHIPS.map((chip) => {
             const active =
               searchQuery.trim().toLowerCase() === chip.query.trim().toLowerCase();
@@ -531,7 +531,7 @@ export function MarketsPage() {
                 key={chip.id}
                 type="button"
                 aria-pressed={active}
-                className={`zr-chip ${active ? 'zr-chip--active' : ''}`.trim()}
+                className={`zr-markets-chip ${active ? 'zr-markets-chip--active' : ''}`.trim()}
                 onClick={() => handleQuickChipClick(chip.query)}
               >
                 {chip.label}
@@ -584,7 +584,7 @@ export function MarketsPage() {
                   key={cat.id}
                   type="button"
                   aria-pressed={categoryFilter === cat.id}
-                  className={`zr-chip ${categoryFilter === cat.id ? 'zr-chip--active' : ''}`.trim()}
+                  className={`zr-markets-chip ${categoryFilter === cat.id ? 'zr-markets-chip--active' : ''}`.trim()}
                   onClick={() => setCategoryFilter(cat.id)}
                 >
                   {cat.label}
@@ -592,10 +592,10 @@ export function MarketsPage() {
               ))}
             </div>
 
-            <div className="zr-select-wrap">
+            <div className="zr-markets-select-wrap">
               <select
                 aria-label="정렬 기준"
-                className="zr-select"
+                className="zr-markets-select"
                 value={sortOption}
                 onChange={(e) => setSortOption(e.target.value as SortOption)}
               >
@@ -802,7 +802,7 @@ export function MarketsPage() {
             </label>
             <select
               id="zr-markets-page-size"
-              className="zr-select ds-tabular-nums"
+              className="zr-markets-select ds-tabular-nums"
               value={pageSize}
               onChange={(e) => setPageSize(Number(e.target.value) as PageSizeOption)}
             >

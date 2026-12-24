@@ -479,215 +479,224 @@ export function StrategySettingsPage() {
             </div>
           )}
 
-          {/* Capital & Total Units Section */}
-          <Card variant="elevated">
-            <div className="zr-row-between">
-              <h2 className="zr-section-title">운용 자본 및 유닛</h2>
-              <span className="ds-type-caption1 ds-fg-secondary ds-tabular-nums">
-                가용 {formatUsdt(availableBalance)} USDT
-              </span>
-            </div>
-
-            <div className="zr-stack-sm">
-              <TextField
-                label="운용 자본"
-                unit="USDT"
-                inputMode="decimal"
-                tabularNums
-                disabled={isGuest}
-                value={capital}
-                onChange={(e) => setCapital(e.target.value)}
-                error={isCapitalInvalid ? '운용 자본은 0보다 크게 입력해 주세요.' : undefined}
-              />
-              {isAdmin && (
-                <div className="zr-chip-row" aria-label="운용 자본 빠른 선택">
-                  <button
-                    type="button"
-                    className="zr-chip"
-                    onClick={() => handleCapitalChip(0.5)}
-                  >
-                    50%
-                  </button>
-                  <button
-                    type="button"
-                    className="zr-chip"
-                    onClick={() => handleCapitalChip(1)}
-                  >
-                    전액
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div className="zr-stack-sm">
-              <TextField
-                label="총 유닛 수"
-                unit="U"
-                inputMode="numeric"
-                tabularNums
-                disabled={isGuest}
-                value={totalUnitsInput}
-                onChange={(e) => setTotalUnitsInput(e.target.value)}
-                error={
-                  isTotalUnitsInvalid ? '총 유닛 수는 최소 10U 이상이어야 해요.' : undefined
-                }
-              />
-              {isAdmin && (
-                <div className="zr-chip-row" aria-label="총 유닛 빠른 선택">
-                  {[100, 500, 1000].map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      className="zr-chip ds-tabular-nums"
-                      onClick={() => setTotalUnitsInput(String(preset))}
-                    >
-                      {preset}U
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Live Unit Budget & Allocation Progress */}
-            <Card variant="subtle" padding="compact">
+          {/* Capital & Total Units + Ticker Union Grid */}
+          <div className="zr-settings-desktop-grid">
+            <Card variant="elevated">
               <div className="zr-row-between">
-                <span className="ds-type-body2 ds-fg-secondary">1유닛당 배정 금액</span>
-                <span className="ds-type-t4 ds-tabular-nums">
-                  {formatUsdt(unitUsdt, 0)} USDT
+                <h2 className="zr-section-title">운용 자본 및 유닛</h2>
+                <span className="ds-type-caption1 ds-fg-secondary ds-tabular-nums">
+                  가용 {formatUsdt(availableBalance)} USDT
                 </span>
               </div>
 
-              <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-1-5)' }}>
-                <div className="zr-row-between">
-                  <span className="ds-type-caption1 ds-fg-secondary">
-                    배정 합계 (존 {zoneUnits}U · 추세 {trendUnits}U)
-                  </span>
-                  <span
-                    className={`ds-type-caption1 ds-tabular-nums ${
-                      isOverflow ? 'ds-fg-danger' : 'ds-fg-primary'
-                    }`}
-                    style={{ fontWeight: 600 }}
-                  >
-                    {assignedUnits} / {parsedTotalUnits} U
-                  </span>
-                </div>
-
-                <div
-                  className="zr-alloc-bar-track"
-                  role="progressbar"
-                  aria-label="유닛 배정 현황"
-                  aria-valuenow={assignedUnits}
-                  aria-valuemin={0}
-                  aria-valuemax={Math.max(1, parsedTotalUnits)}
-                >
-                  {isOverflow ? (
-                    <div className="zr-alloc-bar-fill--danger" style={{ width: '100%' }} />
-                  ) : (
-                    <>
-                      <div
-                        className="zr-alloc-bar-fill--zone"
-                        style={{ width: `${zonePct}%` }}
-                      />
-                      <div
-                        className="zr-alloc-bar-fill--trend"
-                        style={{ width: `${trendPct}%` }}
-                      />
-                    </>
-                  )}
-                </div>
-              </div>
-            </Card>
-
-            {hasValidationError && (
-              <div className="zr-callout zr-callout--danger" role="alert">
-                <AlertTriangle
-                  size={18}
-                  style={{ flexShrink: 0, marginTop: 2 }}
-                  aria-hidden="true"
+              <div className="zr-stack-sm">
+                <TextField
+                  label="운용 자본"
+                  unit="USDT"
+                  inputMode="decimal"
+                  tabularNums
+                  disabled={isGuest}
+                  value={capital}
+                  onChange={(e) => setCapital(e.target.value)}
+                  error={isCapitalInvalid ? '운용 자본은 0보다 크게 입력해 주세요.' : undefined}
                 />
-                <span>
-                  {isOverflow
-                    ? `활성 종목 배정 합계(${assignedUnits}U)가 총 유닛 수(${parsedTotalUnits}U)를 초과했어요. 종목별 유닛을 줄이거나 총 유닛 수를 늘려 주세요.`
-                    : isTotalUnitsInvalid
-                      ? '총 유닛 수는 10U 이상으로 설정해야 저장할 수 있어요.'
-                      : '운용 자본을 0 USDT보다 크게 입력해 주세요.'}
+                {isAdmin && (
+                  <div className="zr-settings-chip-row" aria-label="운용 자본 빠른 선택">
+                    <button
+                      type="button"
+                      className="zr-settings-chip"
+                      onClick={() => handleCapitalChip(0.5)}
+                    >
+                      50%
+                    </button>
+                    <button
+                      type="button"
+                      className="zr-settings-chip"
+                      onClick={() => handleCapitalChip(1)}
+                    >
+                      전액
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="zr-stack-sm">
+                <TextField
+                  label="총 유닛 수"
+                  unit="U"
+                  inputMode="numeric"
+                  tabularNums
+                  disabled={isGuest}
+                  value={totalUnitsInput}
+                  onChange={(e) => setTotalUnitsInput(e.target.value)}
+                  error={
+                    isTotalUnitsInvalid ? '총 유닛 수는 최소 10U 이상이어야 해요.' : undefined
+                  }
+                />
+                {isAdmin && (
+                  <div className="zr-settings-chip-row" aria-label="총 유닛 빠른 선택">
+                    {[100, 500, 1000].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        className="zr-settings-chip ds-tabular-nums"
+                        onClick={() => setTotalUnitsInput(String(preset))}
+                      >
+                        {preset}U
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Live Unit Budget & Allocation Progress */}
+              <Card variant="subtle" padding="compact">
+                <div className="zr-row-between">
+                  <span className="ds-type-body2 ds-fg-secondary">1유닛당 배정 금액</span>
+                  <span className="ds-type-t4 ds-tabular-nums">
+                    {formatUsdt(unitUsdt, 0)} USDT
+                  </span>
+                </div>
+
+                <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-1-5)' }}>
+                  <div className="zr-row-between">
+                    <span className="ds-type-caption1 ds-fg-secondary">
+                      배정 합계 (존 {zoneUnits}U · 추세 {trendUnits}U)
+                    </span>
+                    <span
+                      className={`ds-type-caption1 ds-tabular-nums ${
+                        isOverflow ? 'ds-fg-danger' : 'ds-fg-primary'
+                      }`}
+                      style={{ fontWeight: 600 }}
+                    >
+                      {assignedUnits} / {parsedTotalUnits} U
+                    </span>
+                  </div>
+
+                  <div
+                    className="zr-alloc-bar-track"
+                    role="progressbar"
+                    aria-label="유닛 배정 현황"
+                    aria-valuenow={assignedUnits}
+                    aria-valuemin={0}
+                    aria-valuemax={Math.max(1, parsedTotalUnits)}
+                  >
+                    {isOverflow ? (
+                      <div
+                        className="zr-alloc-bar-fill--danger"
+                        style={{ transform: 'scaleX(1)' }}
+                      />
+                    ) : (
+                      <>
+                        <div
+                          className="zr-alloc-bar-fill--zone"
+                          style={{
+                            transform: `scaleX(${Math.max(0, Math.min(1, zonePct / 100))})`,
+                          }}
+                        />
+                        <div
+                          className="zr-alloc-bar-fill--trend"
+                          style={{
+                            transform: `translateX(${Math.max(0, Math.min(100, zonePct))}%) scaleX(${Math.max(0, Math.min(1, trendPct / 100))})`,
+                          }}
+                        />
+                      </>
+                    )}
+                  </div>
+                </div>
+              </Card>
+
+              {hasValidationError && (
+                <div className="zr-callout zr-callout--danger" role="alert">
+                  <AlertTriangle
+                    size={18}
+                    style={{ flexShrink: 0, marginTop: 2 }}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {isOverflow
+                      ? `활성 종목 배정 합계(${assignedUnits}U)가 총 유닛 수(${parsedTotalUnits}U)를 초과했어요. 종목별 유닛을 줄이거나 총 유닛 수를 늘려 주세요.`
+                      : isTotalUnitsInvalid
+                        ? '총 유닛 수는 10U 이상으로 설정해야 저장할 수 있어요.'
+                        : '운용 자본을 0 USDT보다 크게 입력해 주세요.'}
+                  </span>
+                </div>
+              )}
+            </Card>
+
+            {/* Ticker Union List */}
+            <section className="zr-stack-sm" aria-label="종목별 전략 배분">
+              <div className="zr-row-between">
+                <h2 className="zr-section-title">종목별 전략 ({symbolOrder.length})</h2>
+                <span className="ds-type-caption1 ds-fg-tertiary">
+                  {isAdmin ? '종목을 눌러 상세 편집' : '종목을 눌러 상세 확인'}
                 </span>
               </div>
-            )}
-          </Card>
 
-          {/* Ticker Union List */}
-          <section className="zr-stack-sm" aria-label="종목별 전략 배분">
-            <div className="zr-row-between">
-              <h2 className="zr-section-title">종목별 전략 ({symbolOrder.length})</h2>
-              <span className="ds-type-caption1 ds-fg-tertiary">
-                {isAdmin ? '종목을 눌러 상세 편집' : '종목을 눌러 상세 확인'}
-              </span>
-            </div>
+              <Card variant="elevated" className="zr-settings-menu-card">
+                {symbolOrder.map((sym) => {
+                  const entry = symbolDrafts[sym];
+                  if (!entry) return null;
 
-            <Card variant="elevated" className="zr-settings-menu-card">
-              {symbolOrder.map((sym) => {
-                const entry = symbolDrafts[sym];
-                if (!entry) return null;
+                  const isZone = entry.assignment === 'zone';
+                  const isTrend = entry.assignment === 'trend';
+                  const isEnabled = isZone
+                    ? entry.zone.enabled
+                    : isTrend
+                      ? entry.trend.enabled
+                      : false;
+                  const units = isZone
+                    ? entry.zone.allocated_units
+                    : isTrend
+                      ? entry.trend.allocated_units
+                      : 0;
 
-                const isZone = entry.assignment === 'zone';
-                const isTrend = entry.assignment === 'trend';
-                const isEnabled = isZone
-                  ? entry.zone.enabled
-                  : isTrend
-                    ? entry.trend.enabled
-                    : false;
-                const units = isZone
-                  ? entry.zone.allocated_units
-                  : isTrend
-                    ? entry.trend.allocated_units
-                    : 0;
+                  const subtitle = isZone
+                    ? `존 갭 ${entry.zone.zone_gap_pct}% · 익절 ${entry.zone.target_profit_pct}% · ${entry.zone.martingale_multiplier}배`
+                    : isTrend
+                      ? `추세 목표 익절 ${entry.trend.trend_tp_pct}%`
+                      : '배정된 전략 없음';
 
-                const subtitle = isZone
-                  ? `존 갭 ${entry.zone.zone_gap_pct}% · 익절 ${entry.zone.target_profit_pct}% · ${entry.zone.martingale_multiplier}배`
-                  : isTrend
-                    ? `추세 목표 익절 ${entry.trend.trend_tp_pct}%`
-                    : '배정된 전략 없음';
-
-                return (
-                  <ListRow
-                    key={sym}
-                    compact
-                    className="zr-strategy-row"
-                    left={<SymbolBadge symbol={sym} size="sm" />}
-                    title={
-                      <span className="zr-strategy-symbol-title">
-                        {formatSymbolDisplay(sym)}
-                      </span>
-                    }
-                    subtitle={<span className="ds-tabular-nums">{subtitle}</span>}
-                    right={
-                      <div className="zr-strategy-row-right">
-                        <span className="ds-type-body2 ds-tabular-nums zr-strategy-units">
-                          {entry.assignment === 'none' ? '-' : `${units}U`}
+                  return (
+                    <ListRow
+                      key={sym}
+                      compact
+                      className="zr-strategy-row"
+                      left={<SymbolBadge symbol={sym} size="sm" />}
+                      title={
+                        <span className="zr-strategy-symbol-title">
+                          {formatSymbolDisplay(sym)}
                         </span>
-                        <div className="zr-strategy-row-badges">
-                          <Badge
-                            tone={isZone ? 'brand' : isTrend ? 'success' : 'neutral'}
-                            size="sm"
-                          >
-                            {isZone ? '존리커버리' : isTrend ? '추세' : '미배정'}
-                          </Badge>
-                          {entry.assignment !== 'none' && (
-                            <Badge tone={isEnabled ? 'success' : 'neutral'} size="sm">
-                              {isEnabled ? 'ON' : 'OFF'}
+                      }
+                      subtitle={<span className="ds-tabular-nums">{subtitle}</span>}
+                      right={
+                        <div className="zr-strategy-row-right">
+                          <span className="ds-type-body2 ds-tabular-nums zr-strategy-units">
+                            {entry.assignment === 'none' ? '-' : `${units}U`}
+                          </span>
+                          <div className="zr-strategy-row-badges">
+                            <Badge
+                              tone={isZone ? 'brand' : isTrend ? 'success' : 'neutral'}
+                              size="sm"
+                            >
+                              {isZone ? '존리커버리' : isTrend ? '추세' : '미배정'}
                             </Badge>
-                          )}
+                            {entry.assignment !== 'none' && (
+                              <Badge tone={isEnabled ? 'success' : 'neutral'} size="sm">
+                                {isEnabled ? 'ON' : 'OFF'}
+                              </Badge>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    }
-                    showChevron
-                    onClick={() => openSymbolSheet(sym)}
-                  />
-                );
-              })}
-            </Card>
-          </section>
+                      }
+                      showChevron
+                      onClick={() => openSymbolSheet(sym)}
+                    />
+                  );
+                })}
+              </Card>
+            </section>
+          </div>
 
           {/* Admin-only Primary Save CTA */}
           {isAdmin && (

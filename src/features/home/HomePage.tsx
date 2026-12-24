@@ -489,162 +489,169 @@ export function HomePage() {
         </section>
       )}
 
-      {/* 2. Total Net PnL Hero Card */}
-      {dashboard && (
-        <Card variant="elevated">
-          <div className="zr-home-hero-header">
-            <span className="ds-type-body2 ds-fg-secondary" style={{ fontWeight: 500 }}>
-              총 손익 (수수료·평가 반영)
-            </span>
-            <button
-              type="button"
-              className="zr-home-hero-link"
-              onClick={() => navigate('/activity')}
-            >
-              <span>상세</span>
-              <ChevronRight size={16} aria-hidden="true" />
-            </button>
+      {/* 2~4. Responsive 2-column grid on desktop (>=768px): Hero PnL left, Positions right */}
+      <div className="zr-home-grid">
+        {/* 2. Total Net PnL Hero Card */}
+        {dashboard && (
+          <div className="zr-home-col">
+            <Card variant="elevated">
+              <div className="zr-home-hero-header">
+                <span className="ds-type-body2 ds-fg-secondary" style={{ fontWeight: 500 }}>
+                  총 손익 (수수료·평가 반영)
+                </span>
+                <button
+                  type="button"
+                  className="zr-home-hero-link"
+                  onClick={() => navigate('/activity')}
+                >
+                  <span>상세</span>
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="zr-stack-sm">
+                <div className="zr-home-hero-value">
+                  <span
+                    className={`ds-type-display ds-tabular-nums ${getPnlColorClass(totalNetPnl)}`}
+                    data-testid="home-total-net-pnl"
+                  >
+                    {formatSignedUsdt(totalNetPnl, 2)}
+                  </span>
+                  <span className="zr-home-hero-unit">USDT</span>
+                </div>
+
+                {pnlMetrics?.usedDefaultFeeRate && (
+                  <p className="zr-home-fee-caption">
+                    <Info size={14} aria-hidden="true" />
+                    <span>기본 수수료율로 추정</span>
+                  </p>
+                )}
+              </div>
+
+              <div className="zr-home-metrics">
+                <div className="zr-home-metric">
+                  <span className="zr-home-metric-label">가용 잔고</span>
+                  <span className="zr-home-metric-value ds-tabular-nums">
+                    {formatUsdt(dashboard.balance_usdt, 2)} USDT
+                  </span>
+                </div>
+                <div className="zr-home-metric">
+                  <span className="zr-home-metric-label">실현 순손익</span>
+                  <span
+                    className={`zr-home-metric-value ds-tabular-nums ${getPnlColorClass(netRealizedPnl)}`}
+                  >
+                    {formatSignedUsdt(netRealizedPnl, 2)} USDT
+                  </span>
+                </div>
+                <div className="zr-home-metric">
+                  <span className="zr-home-metric-label">미실현 손익</span>
+                  <span
+                    className={`zr-home-metric-value ds-tabular-nums ${getPnlColorClass(openUnrealizedPnl)}`}
+                  >
+                    {formatSignedUsdt(openUnrealizedPnl, 2)} USDT
+                  </span>
+                </div>
+              </div>
+            </Card>
           </div>
+        )}
 
-          <div className="zr-stack-sm">
-            <div className="zr-home-hero-value">
-              <span
-                className={`ds-type-display ds-tabular-nums ${getPnlColorClass(totalNetPnl)}`}
-                data-testid="home-total-net-pnl"
-              >
-                {formatSignedUsdt(totalNetPnl, 2)}
-              </span>
-              <span className="zr-home-hero-unit">USDT</span>
+        <div className="zr-home-col">
+          {/* 3. Strategy Not Configured Lifecycle Empty State */}
+          {strategyNotConfigured && (
+            <Card variant="elevated">
+              <EmptyState
+                icon={<Settings2 size={24} aria-hidden="true" />}
+                title="전략 배분이 아직 설정되지 않았어요"
+                description={
+                  isAdmin
+                    ? '운용 자본과 종목별 유닛을 배분하면 자동 매매를 시작할 수 있어요.'
+                    : '관리자가 전략 배분을 설정하면 자동 매매 현황이 여기에 표시돼요.'
+                }
+                actionLabel={isAdmin ? '전략 배분 설정하기' : undefined}
+                actionVariant="primary"
+                onAction={isAdmin ? () => navigate('/settings/strategy') : undefined}
+              />
+            </Card>
+          )}
+
+          {/* 4. Active Positions Section or 0-Position Lifecycle Empty State */}
+          <section aria-label="보유 포지션" className="zr-stack-sm">
+            <div className="zr-home-section-header">
+              <h2 className="zr-section-title">보유 포지션</h2>
+              <Badge tone="neutral" size="sm" className="ds-tabular-nums">
+                {activePositions.length}
+              </Badge>
             </div>
 
-            {pnlMetrics?.usedDefaultFeeRate && (
-              <p className="zr-home-fee-caption">
-                <Info size={14} aria-hidden="true" />
-                <span>기본 수수료율로 추정</span>
-              </p>
-            )}
-          </div>
+            {activePositions.length > 0 ? (
+              <Card variant="elevated" padding="compact">
+                <div className="zr-home-positions-list">
+                  {activePositions.map((item) => {
+                    const qtyParts: string[] = [];
+                    if (item.longQty.gt(0)) qtyParts.push(`L ${formatQty(item.longQty)}`);
+                    if (item.shortQty.gt(0)) qtyParts.push(`S ${formatQty(item.shortQty)}`);
+                    const strategyLabel = item.strategy === 'trend' ? '추세' : '존리커버리';
 
-          <div className="zr-home-metrics">
-            <div className="zr-home-metric">
-              <span className="zr-home-metric-label">가용 잔고</span>
-              <span className="zr-home-metric-value ds-tabular-nums">
-                {formatUsdt(dashboard.balance_usdt, 2)} USDT
-              </span>
-            </div>
-            <div className="zr-home-metric">
-              <span className="zr-home-metric-label">실현 순손익</span>
-              <span
-                className={`zr-home-metric-value ds-tabular-nums ${getPnlColorClass(netRealizedPnl)}`}
-              >
-                {formatSignedUsdt(netRealizedPnl, 2)} USDT
-              </span>
-            </div>
-            <div className="zr-home-metric">
-              <span className="zr-home-metric-label">미실현 손익</span>
-              <span
-                className={`zr-home-metric-value ds-tabular-nums ${getPnlColorClass(openUnrealizedPnl)}`}
-              >
-                {formatSignedUsdt(openUnrealizedPnl, 2)} USDT
-              </span>
-            </div>
-          </div>
-        </Card>
-      )}
-
-      {/* 3. Strategy Not Configured Lifecycle Empty State */}
-      {strategyNotConfigured && (
-        <Card variant="elevated">
-          <EmptyState
-            icon={<Settings2 size={24} aria-hidden="true" />}
-            title="전략 배분이 아직 설정되지 않았어요"
-            description={
-              isAdmin
-                ? '운용 자본과 종목별 유닛을 배분하면 자동 매매를 시작할 수 있어요.'
-                : '관리자가 전략 배분을 설정하면 자동 매매 현황이 여기에 표시돼요.'
-            }
-            actionLabel={isAdmin ? '전략 배분 설정하기' : undefined}
-            actionVariant="primary"
-            onAction={isAdmin ? () => navigate('/settings/strategy') : undefined}
-          />
-        </Card>
-      )}
-
-      {/* 4. Active Positions Section or 0-Position Lifecycle Empty State */}
-      <section aria-label="보유 포지션" className="zr-stack-sm">
-        <div className="zr-home-section-header">
-          <h2 className="zr-section-title">보유 포지션</h2>
-          <Badge tone="neutral" size="sm" className="ds-tabular-nums">
-            {activePositions.length}
-          </Badge>
+                    return (
+                      <div key={item.position.symbol} className="zr-home-position-item">
+                        <ListRow
+                          compact
+                          showChevron
+                          onClick={() => navigate(`/markets/${item.position.symbol}`)}
+                          ariaLabel={`${formatSymbolDisplay(item.position.symbol)} 종목 상세 보기`}
+                          left={<SymbolBadge symbol={item.position.symbol} size="md" />}
+                          title={
+                            <span className="zr-home-position-title">
+                              <span>{formatSymbolDisplay(item.position.symbol)}</span>
+                              <Badge tone={item.strategy === 'trend' ? 'brand' : 'neutral'} size="sm">
+                                {strategyLabel}
+                              </Badge>
+                              {item.leverage !== null && (
+                                <Badge tone="neutral" size="sm" className="ds-tabular-nums">
+                                  {item.leverage}x
+                                </Badge>
+                              )}
+                            </span>
+                          }
+                          subtitle={
+                            <span className="ds-tabular-nums">{qtyParts.join(' · ')}</span>
+                          }
+                          right={
+                            <div className="zr-home-position-pnl">
+                              <span
+                                className={`zr-home-position-pnl-val ds-tabular-nums ${getPnlColorClass(item.netPnl)}`}
+                              >
+                                {formatSignedUsdt(item.netPnl, 2)}
+                              </span>
+                              <span className="ds-type-caption2 ds-fg-tertiary">USDT</span>
+                            </div>
+                          }
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </Card>
+            ) : !strategyNotConfigured ? (
+              <Card variant="elevated">
+                <EmptyState
+                  icon={<Activity size={24} aria-hidden="true" />}
+                  title={isGuest ? '현재 보유 중인 포지션이 없어요.' : '현재 보유 중인 포지션이 없어요'}
+                  description={
+                    isAdmin
+                      ? '봇을 실행하면 설정된 전략에 따라 자동으로 포지션에 진입해요.'
+                      : '봇이 새 포지션에 진입하면 이곳에 실시간으로 표시돼요.'
+                  }
+                  actionLabel={isAdmin ? '봇 제어 열기' : undefined}
+                  actionVariant="primary"
+                  onAction={isAdmin ? () => setBotSheetOpen(true) : undefined}
+                />
+              </Card>
+            ) : null}
+          </section>
         </div>
-
-        {activePositions.length > 0 ? (
-          <Card variant="elevated" padding="compact">
-            <div className="zr-home-positions-list">
-              {activePositions.map((item) => {
-                const qtyParts: string[] = [];
-                if (item.longQty.gt(0)) qtyParts.push(`L ${formatQty(item.longQty)}`);
-                if (item.shortQty.gt(0)) qtyParts.push(`S ${formatQty(item.shortQty)}`);
-                const strategyLabel = item.strategy === 'trend' ? '추세' : '존리커버리';
-
-                return (
-                  <div key={item.position.symbol} className="zr-home-position-item">
-                    <ListRow
-                      compact
-                      showChevron
-                      onClick={() => navigate(`/markets/${item.position.symbol}`)}
-                      ariaLabel={`${formatSymbolDisplay(item.position.symbol)} 종목 상세 보기`}
-                      left={<SymbolBadge symbol={item.position.symbol} size="md" />}
-                      title={
-                        <span className="zr-home-position-title">
-                          <span>{formatSymbolDisplay(item.position.symbol)}</span>
-                          <Badge tone={item.strategy === 'trend' ? 'brand' : 'neutral'} size="sm">
-                            {strategyLabel}
-                          </Badge>
-                          {item.leverage !== null && (
-                            <Badge tone="neutral" size="sm" className="ds-tabular-nums">
-                              {item.leverage}x
-                            </Badge>
-                          )}
-                        </span>
-                      }
-                      subtitle={
-                        <span className="ds-tabular-nums">{qtyParts.join(' · ')}</span>
-                      }
-                      right={
-                        <div className="zr-home-position-pnl">
-                          <span
-                            className={`zr-home-position-pnl-val ds-tabular-nums ${getPnlColorClass(item.netPnl)}`}
-                          >
-                            {formatSignedUsdt(item.netPnl, 2)}
-                          </span>
-                          <span className="ds-type-caption2 ds-fg-tertiary">USDT</span>
-                        </div>
-                      }
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-        ) : !strategyNotConfigured ? (
-          <Card variant="elevated">
-            <EmptyState
-              icon={<Activity size={24} aria-hidden="true" />}
-              title={isGuest ? '현재 보유 중인 포지션이 없어요.' : '현재 보유 중인 포지션이 없어요'}
-              description={
-                isAdmin
-                  ? '봇을 실행하면 설정된 전략에 따라 자동으로 포지션에 진입해요.'
-                  : '봇이 새 포지션에 진입하면 이곳에 실시간으로 표시돼요.'
-              }
-              actionLabel={isAdmin ? '봇 제어 열기' : undefined}
-              actionVariant="primary"
-              onAction={isAdmin ? () => setBotSheetOpen(true) : undefined}
-            />
-          </Card>
-        ) : null}
-      </section>
+      </div>
 
       {/* Admin-only S1-2 Bot Control & Emergency Close Sheet */}
       {isAdmin && (

@@ -29,14 +29,6 @@ const ROOT_TABS = [
 
 const ROOT_TAB_PATHS = new Set<string>(ROOT_TABS.map((t) => t.to));
 
-function isWideRoute(pathname: string): boolean {
-  if (pathname === '/inflection') return true;
-  if (pathname.startsWith('/markets/')) return true;
-  if (pathname.startsWith('/activity/')) return true;
-  if (pathname === '/markets') return true;
-  return false;
-}
-
 export function AppShell() {
   const location = useLocation();
   const { isAdmin, isGuest, isLocal, logout } = useAuth();
@@ -45,7 +37,6 @@ export function AppShell() {
   const [schemaWarning, setSchemaWarning] = useState<LiveSchemaWarningDetail | null>(null);
 
   const isRootTab = ROOT_TAB_PATHS.has(location.pathname);
-  const wide = isWideRoute(location.pathname);
   const isLive = mode === 'live';
   const liveConnected = !isUsingMockTransport();
   const liveConfig = getLiveConnectionConfig();
@@ -146,7 +137,7 @@ export function AppShell() {
       <main
         className={[
           'zr-shell-main',
-          wide ? 'zr-shell-main--wide' : 'zr-shell-main--narrow',
+          'zr-shell-main--wide',
           isRootTab ? 'zr-shell-main--with-bottom-nav' : '',
         ]
           .filter(Boolean)

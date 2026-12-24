@@ -3,7 +3,7 @@
 .inf-page {
   display: flex;
   flex-direction: column;
-  gap: var(--ds-space-3);
+  gap: var(--ds-space-4);
   word-break: keep-all;
 }
 
@@ -16,6 +16,45 @@
   border-radius: var(--ds-component-card-radius);
   background-color: var(--ds-color-bg-subtle);
   border: 1px solid var(--ds-color-border-subtle);
+}
+
+.inf-mobile-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+}
+
+.inf-mobile-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ds-type-caption1-size);
+  line-height: var(--ds-type-caption1-line-height);
+  font-weight: var(--ds-font-weight-semibold);
+  color: var(--ds-color-fg-primary);
+}
+
+.inf-controls-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+}
+
+@media (max-width: 767px) {
+  .inf-mobile-bar {
+    display: flex;
+  }
+
+  .inf-controls-body:not(.inf-controls-body--open) {
+    display: none;
+  }
+
+  .inf-controls-body--open {
+    padding-top: var(--ds-space-2);
+    border-top: 1px solid var(--ds-color-border-subtle);
+  }
 }
 
 .inf-controls-row {

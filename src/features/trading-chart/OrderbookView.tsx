@@ -145,9 +145,9 @@ export function OrderbookView({ symbol, compact = false, onOpenFullScreen }: Ord
       </div>
 
       <div className="zr-orderbook-cols" aria-hidden="true">
-        <span>가격 (USDT)</span>
-        <span>수량</span>
-        <span>누적</span>
+        <span className="zr-orderbook-col-price">가격 (USDT)</span>
+        <span className="zr-orderbook-col-qty">수량</span>
+        <span className="zr-orderbook-col-cum">누적</span>
       </div>
 
       {isLoading && !snapshot ? (
@@ -168,14 +168,20 @@ export function OrderbookView({ symbol, compact = false, onOpenFullScreen }: Ord
               >
                 <div
                   className="zr-orderbook-depth zr-orderbook-depth--ask"
-                  style={{ width: `${row.depthPct.toFixed(1)}%` }}
+                  style={{
+                    transform: `scaleX(${Math.max(0, Math.min(1, row.depthPct / 100)).toFixed(4)})`,
+                  }}
                   aria-hidden="true"
                 />
-                <span className="ds-fg-danger" style={{ fontWeight: 600 }}>
+                <span className="zr-orderbook-col-price ds-fg-danger" style={{ fontWeight: 600 }}>
                   {formatPrice(normalizedSymbol, row.price)}
                 </span>
-                <span className="ds-fg-primary">{formatQty(row.quantity, 4)}</span>
-                <span className="ds-fg-secondary">{formatQty(row.cumulative, 4)}</span>
+                <span className="zr-orderbook-col-qty ds-fg-primary">
+                  {formatQty(row.quantity, 4)}
+                </span>
+                <span className="zr-orderbook-col-cum ds-fg-secondary">
+                  {formatQty(row.cumulative, 4)}
+                </span>
               </div>
             ))}
           </div>
@@ -216,14 +222,20 @@ export function OrderbookView({ symbol, compact = false, onOpenFullScreen }: Ord
               >
                 <div
                   className="zr-orderbook-depth zr-orderbook-depth--bid"
-                  style={{ width: `${row.depthPct.toFixed(1)}%` }}
+                  style={{
+                    transform: `scaleX(${Math.max(0, Math.min(1, row.depthPct / 100)).toFixed(4)})`,
+                  }}
                   aria-hidden="true"
                 />
-                <span className="ds-fg-success" style={{ fontWeight: 600 }}>
+                <span className="zr-orderbook-col-price ds-fg-success" style={{ fontWeight: 600 }}>
                   {formatPrice(normalizedSymbol, row.price)}
                 </span>
-                <span className="ds-fg-primary">{formatQty(row.quantity, 4)}</span>
-                <span className="ds-fg-secondary">{formatQty(row.cumulative, 4)}</span>
+                <span className="zr-orderbook-col-qty ds-fg-primary">
+                  {formatQty(row.quantity, 4)}
+                </span>
+                <span className="zr-orderbook-col-cum ds-fg-secondary">
+                  {formatQty(row.cumulative, 4)}
+                </span>
               </div>
             ))}
           </div>

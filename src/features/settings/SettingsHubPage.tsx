@@ -45,154 +45,160 @@ export function SettingsHubPage() {
     <div className="zr-settings-page">
       <TopBar title="관리" variant="root" />
 
-      {/* Current Scope Summary Card */}
-      <Card variant="elevated">
-        <div className="zr-row-between">
-          <div className="zr-row">
-            <Badge tone="brand" size="md">
-              {formatExchangeLabel(exchange)}
-            </Badge>
-            <Badge tone={mode === 'live' ? 'danger' : 'neutral'} size="md">
-              {mode === 'live' ? '실전 LIVE' : '모의 DEMO'}
-            </Badge>
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            leftIcon={<ArrowLeftRight size={15} aria-hidden="true" />}
-            onClick={openScopeSheet}
-          >
-            계정 전환
-          </Button>
-        </div>
-
-        <div className="zr-stack-sm">
-          <p className="ds-type-t4">
-            {activeAccount ? activeAccount.label : '연결된 계정이 없어요'}
-          </p>
-          <p className="ds-type-caption1 ds-fg-secondary ds-mono">
-            {activeAccount?.alias
-              ? `별칭 · ${activeAccount.alias}`
-              : activeAccount
-                ? `ID · ${activeAccount.id}`
-                : '계정 전환에서 다른 거래소나 모드를 선택해 보세요.'}
-          </p>
-        </div>
-      </Card>
-
-      {/* Main Settings Navigation */}
-      <Card variant="elevated" className="zr-settings-menu-card">
-        <ListRow
-          left={
-            <span className="zr-settings-icon-box zr-settings-icon-box--brand" aria-hidden="true">
-              <SlidersHorizontal size={18} />
-            </span>
-          }
-          title="자본·전략 배분"
-          subtitle={
-            isAdmin
-              ? '현재 자본/유닛 설정 보기 또는 편집'
-              : '적용 중인 자본과 종목별 전략 배분을 확인해요'
-          }
-          showChevron
-          onClick={() => navigate('/settings/strategy')}
-        />
-
-        <ListRow
-          left={
-            <span className="zr-settings-icon-box" aria-hidden="true">
-              <KeyRound size={18} />
-            </span>
-          }
-          title="거래소 계정 관리"
-          subtitle={
-            isAdmin
-              ? '연결된 계정 목록 확인 및 추가'
-              : '연결된 거래소 계정 목록을 확인해요'
-          }
-          showChevron
-          onClick={() => navigate('/settings/accounts')}
-        />
-
-        {isAdmin && (
-          <ListRow
-            left={
-              <span className="zr-settings-icon-box" aria-hidden="true">
-                <Bell size={18} />
-              </span>
-            }
-            title="메신저 알림"
-            subtitle="Telegram · Slack 연동"
-            showChevron
-            onClick={() => navigate('/settings/notifications')}
-          />
-        )}
-      </Card>
-
-      {/* Theme Switcher Card */}
-      <Card variant="elevated">
-        <div className="zr-stack-sm">
-          <h2 className="zr-section-title">화면 테마</h2>
-          <p className="ds-type-caption1 ds-fg-secondary">
-            기본값은 기기 설정을 따르며, 원하는 테마로 언제든 바꿀 수 있어요.
-          </p>
-        </div>
-
-        <div className="zr-segmented" role="group" aria-label="화면 테마 선택">
-          {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
-            <button
-              key={value}
-              type="button"
-              className="zr-segmented-btn"
-              aria-pressed={themeMode === value}
-              onClick={() => setThemeMode(value)}
-            >
-              <Icon size={16} aria-hidden="true" />
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
-      </Card>
-
-      {/* Session & Logout Card */}
-      <Card variant="elevated">
-        <div className="zr-row-between">
-          <div className="zr-row">
-            <span className="zr-settings-icon-box" aria-hidden="true">
-              {isAdmin ? <ShieldCheck size={18} /> : <User size={18} />}
-            </span>
-            <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-0-5)' }}>
+      <div className="zr-settings-desktop-grid">
+        <div className="zr-settings-col">
+          {/* Current Scope Summary Card */}
+          <Card variant="elevated">
+            <div className="zr-row-between">
               <div className="zr-row">
-                <span className="ds-type-body1" style={{ fontWeight: 600 }}>
-                  {session?.username ?? '사용자'}
-                </span>
-                <Badge tone={isAdmin ? 'brand' : 'neutral'} size="sm">
-                  {isAdmin ? '관리자' : '게스트'}
+                <Badge tone="brand" size="md">
+                  {formatExchangeLabel(exchange)}
+                </Badge>
+                <Badge tone={mode === 'live' ? 'danger' : 'neutral'} size="md">
+                  {mode === 'live' ? '실전 LIVE' : '모의 DEMO'}
                 </Badge>
               </div>
-              <p className="ds-type-caption1 ds-fg-tertiary">
-                {isLocal
-                  ? '로컬 자동 인증으로 접속 중이에요'
-                  : isAdmin
-                    ? '모든 설정과 봇 제어를 사용할 수 있어요'
-                    : '계좌 현황을 안전하게 조회할 수 있어요'}
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={<ArrowLeftRight size={15} aria-hidden="true" />}
+                onClick={openScopeSheet}
+              >
+                계정 전환
+              </Button>
+            </div>
+
+            <div className="zr-stack-sm">
+              <p className="ds-type-t4">
+                {activeAccount ? activeAccount.label : '연결된 계정이 없어요'}
+              </p>
+              <p className="ds-type-caption1 ds-fg-secondary ds-mono">
+                {activeAccount?.alias
+                  ? `별칭 · ${activeAccount.alias}`
+                  : activeAccount
+                    ? `ID · ${activeAccount.id}`
+                    : '계정 전환에서 다른 거래소나 모드를 선택해 보세요.'}
               </p>
             </div>
-          </div>
+          </Card>
 
-          {!isLocal && (
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={loggingOut}
-              leftIcon={<LogOut size={15} aria-hidden="true" />}
-              onClick={handleLogout}
-            >
-              로그아웃
-            </Button>
-          )}
+          {/* Main Settings Navigation */}
+          <Card variant="elevated" className="zr-settings-menu-card">
+            <ListRow
+              left={
+                <span className="zr-settings-icon-box zr-settings-icon-box--brand" aria-hidden="true">
+                  <SlidersHorizontal size={18} />
+                </span>
+              }
+              title="자본·전략 배분"
+              subtitle={
+                isAdmin
+                  ? '현재 자본/유닛 설정 보기 또는 편집'
+                  : '적용 중인 자본과 종목별 전략 배분을 확인해요'
+              }
+              showChevron
+              onClick={() => navigate('/settings/strategy')}
+            />
+
+            <ListRow
+              left={
+                <span className="zr-settings-icon-box" aria-hidden="true">
+                  <KeyRound size={18} />
+                </span>
+              }
+              title="거래소 계정 관리"
+              subtitle={
+                isAdmin
+                  ? '연결된 계정 목록 확인 및 추가'
+                  : '연결된 거래소 계정 목록을 확인해요'
+              }
+              showChevron
+              onClick={() => navigate('/settings/accounts')}
+            />
+
+            {isAdmin && (
+              <ListRow
+                left={
+                  <span className="zr-settings-icon-box" aria-hidden="true">
+                    <Bell size={18} />
+                  </span>
+                }
+                title="메신저 알림"
+                subtitle="Telegram · Slack 연동"
+                showChevron
+                onClick={() => navigate('/settings/notifications')}
+              />
+            )}
+          </Card>
         </div>
-      </Card>
+
+        <div className="zr-settings-col">
+          {/* Theme Switcher Card */}
+          <Card variant="elevated">
+            <div className="zr-stack-sm">
+              <h2 className="zr-section-title">화면 테마</h2>
+              <p className="ds-type-caption1 ds-fg-secondary">
+                기본값은 기기 설정을 따르며, 원하는 테마로 언제든 바꿀 수 있어요.
+              </p>
+            </div>
+
+            <div className="zr-segmented" role="group" aria-label="화면 테마 선택">
+              {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="zr-segmented-btn"
+                  aria-pressed={themeMode === value}
+                  onClick={() => setThemeMode(value)}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </Card>
+
+          {/* Session & Logout Card */}
+          <Card variant="elevated">
+            <div className="zr-row-between">
+              <div className="zr-row">
+                <span className="zr-settings-icon-box" aria-hidden="true">
+                  {isAdmin ? <ShieldCheck size={18} /> : <User size={18} />}
+                </span>
+                <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-0-5)' }}>
+                  <div className="zr-row">
+                    <span className="ds-type-body1" style={{ fontWeight: 600 }}>
+                      {session?.username ?? '사용자'}
+                    </span>
+                    <Badge tone={isAdmin ? 'brand' : 'neutral'} size="sm">
+                      {isAdmin ? '관리자' : '게스트'}
+                    </Badge>
+                  </div>
+                  <p className="ds-type-caption1 ds-fg-tertiary">
+                    {isLocal
+                      ? '로컬 자동 인증으로 접속 중이에요'
+                      : isAdmin
+                        ? '모든 설정과 봇 제어를 사용할 수 있어요'
+                        : '계좌 현황을 안전하게 조회할 수 있어요'}
+                  </p>
+                </div>
+              </div>
+
+              {!isLocal && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={loggingOut}
+                  leftIcon={<LogOut size={15} aria-hidden="true" />}
+                  onClick={handleLogout}
+                >
+                  로그아웃
+                </Button>
+              )}
+            </div>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }

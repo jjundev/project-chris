@@ -141,10 +141,13 @@ export function AccountsPage() {
     }
   };
 
-  const groupedByExchange: Array<{ ex: ExchangeId; items: AccountSummary[] }> = [
-    { ex: 'binance', items: accounts.filter((a) => a.exchange === 'binance') },
-    { ex: 'bybit', items: accounts.filter((a) => a.exchange === 'bybit') },
-  ];
+  const visibleExchangeGroups: Array<{ ex: ExchangeId; items: AccountSummary[] }> = (
+    [
+      { ex: 'binance' as const, items: accounts.filter((a) => a.exchange === 'binance') },
+      { ex: 'bybit' as const, items: accounts.filter((a) => a.exchange === 'bybit') },
+    ] satisfies Array<{ ex: ExchangeId; items: AccountSummary[] }>
+  ).filter((g) => g.items.length > 0);
+  const useExchangeColumns = visibleExchangeGroups.length >= 2;
 
   const isLiveDelete = deleteTarget?.mode === 'live';
 
@@ -209,73 +212,75 @@ export function AccountsPage() {
           onAction={isAdmin ? () => navigate('/settings/accounts/new') : undefined}
         />
       ) : (
-        <div className="zr-stack-lg">
-          {groupedByExchange.map(({ ex, items }) => {
-            if (items.length === 0) return null;
-            return (
-              <section key={ex} className="zr-stack-sm" aria-label={formatExchangeLabel(ex)}>
-                <h2 className="zr-section-title">{formatExchangeLabel(ex)}</h2>
-                <div className="zr-stack-sm">
-                  {items.map((acc) => {
-                    const isActive =
-                      activeAccount?.id === acc.id &&
-                      exchange === acc.exchange &&
-                      mode === acc.mode;
-                    const runtime = resolveAccountRuntimeSummary(acc);
-                    const isRunning = runtime
-                      ? Boolean(runtime.bot_running && !runtime.bot_paused_by_user)
-                      : false;
+        <div className={useExchangeColumns ? 'zr-settings-desktop-grid' : 'zr-stack-lg'}>
+          {visibleExchangeGroups.map(({ ex, items }) => (
+            <section key={ex} className="zr-stack-sm" aria-label={formatExchangeLabel(ex)}>
+              <h2 className="zr-section-title">{formatExchangeLabel(ex)}</h2>
+              <div className={useExchangeColumns ? 'zr-stack-sm' : 'zr-settings-desktop-grid'}>
+                {items.map((acc) => {
+                  const isActive =
+                    activeAccount?.id === acc.id &&
+                    exchange === acc.exchange &&
+                    mode === acc.mode;
+                  const runtime = resolveAccountRuntimeSummary(acc);
+                  const isRunning = runtime
+                    ? Boolean(runtime.bot_running && !runtime.bot_paused_by_user)
+                    : false;
 
-                    return (
-                      <Card key={acc.id} variant="elevated">
-                        <div className="zr-row-between">
-                          <div className="zr-row" style={{ flexWrap: 'wrap' }}>
-                            <Badge tone="brand" size="sm">
-                              {formatExchangeLabel(acc.exchange)}
-                            </Badge>
-                            <Badge tone={acc.mode === 'live' ? 'danger' : 'neutral'} size="sm">
-                              {acc.mode === 'live' ? 'LIVE' : 'DEMO'}
-                            </Badge>
-                            {runtime && (
-                              <Badge tone={isRunning ? 'success' : 'neutral'} size="sm">
-                                {isRunning ? '운용 중' : '대기 중'}
-                              </Badge>
-                            )}
-                          </div>
-                          {isActive && (
-                            <Badge tone="brand" size="sm">
-                              <Check size={12} aria-hidden="true" />
-                              현재 선택됨
+                  return (
+                    <Card key={acc.id} variant="elevated">
+                      <div className="zr-row-between">
+                        <div className="zr-row" style={{ flexWrap: 'wrap' }}>
+                          <Badge tone="brand" size="sm">
+                            {formatExchangeLabel(acc.exchange)}
+                          </Badge>
+                          <Badge tone={acc.mode === 'live' ? 'danger' : 'neutral'} size="sm">
+                            {acc.mode === 'live' ? 'LIVE' : 'DEMO'}
+                          </Badge>
+                          {runtime && (
+                            <Badge tone={isRunning ? 'success' : 'neutral'} size="sm">
+                              {isRunning ? '운용 중' : '대기 중'}
                             </Badge>
                           )}
                         </div>
+                        {isActive && (
+                          <Badge tone="brand" size="sm">
+                            <Check size={12} aria-hidden="true" />
+                            현재 선택됨
+                          </Badge>
+                        )}
+                      </div>
 
-                        <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-1)' }}>
-                          <p className="ds-type-t4">{acc.label}</p>
-                          <p className="ds-type-caption1 ds-fg-secondary ds-mono">
-                            {acc.alias ? `별칭 · ${acc.alias}` : `ID · ${acc.id}`}
+                      <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-1)' }}>
+                        <p className="ds-type-t4">{acc.label}</p>
+                        <p className="ds-type-caption1 ds-fg-secondary ds-mono">
+                          {acc.alias ? `별칭 · ${acc.alias}` : `ID · ${acc.id}`}
+                        </p>
+                        {runtime ? (
+                          <p className="ds-type-caption1 ds-fg-tertiary ds-tabular-nums">
+                            활성 {runtime.active_symbol_count}종목
+                            {runtime.total_net_pnl !== null
+                              ? ` · 총 손익 ${formatSignedUsdt(runtime.total_net_pnl)} USDT`
+                              : ''}
                           </p>
-                          {runtime ? (
-                            <p className="ds-type-caption1 ds-fg-tertiary ds-tabular-nums">
-                              활성 {runtime.active_symbol_count}종목
-                              {runtime.total_net_pnl !== null
-                                ? ` · 총 손익 ${formatSignedUsdt(runtime.total_net_pnl)} USDT`
-                                : ''}
-                            </p>
-                          ) : (
-                            <p className="ds-type-caption1 ds-fg-tertiary">선택해 현황 보기</p>
-                          )}
-                        </div>
+                        ) : (
+                          <p className="ds-type-caption1 ds-fg-tertiary">선택해 현황 보기</p>
+                        )}
+                      </div>
 
+                      {(!isActive || isAdmin) && (
                         <div className="zr-row-between">
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            disabled={isActive}
-                            onClick={() => handleSelectAccount(acc)}
-                          >
-                            {isActive ? '선택됨' : '선택'}
-                          </Button>
+                          {!isActive ? (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => handleSelectAccount(acc)}
+                            >
+                              선택
+                            </Button>
+                          ) : (
+                            <span />
+                          )}
 
                           {isAdmin && (
                             <Button
@@ -290,13 +295,13 @@ export function AccountsPage() {
                             </Button>
                           )}
                         </div>
-                      </Card>
-                    );
-                  })}
-                </div>
-              </section>
-            );
-          })}
+                      )}
+                    </Card>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
       )}
 

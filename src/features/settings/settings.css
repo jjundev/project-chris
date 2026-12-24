@@ -4,7 +4,33 @@
   display: flex;
   flex-direction: column;
   gap: var(--ds-space-4);
-  padding-bottom: var(--ds-space-6);
+}
+
+.zr-settings-desktop-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+}
+
+.zr-settings-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+  min-width: 0;
+}
+
+.zr-settings-form-narrow {
+  width: 100%;
+  max-width: 640px;
+}
+
+@media (min-width: 768px) {
+  .zr-settings-desktop-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--ds-space-4);
+  }
 }
 
 .zr-settings-menu-card {
@@ -101,13 +127,13 @@
 }
 
 /* Quick preset chips (>= 44px touch target) */
-.zr-chip-row {
+.zr-settings-chip-row {
   display: flex;
   flex-wrap: wrap;
   gap: var(--ds-space-2);
 }
 
-.zr-chip {
+.zr-settings-chip {
   min-height: var(--ds-layout-min-touch-target);
   padding: var(--ds-space-2) var(--ds-space-3);
   border-radius: var(--ds-radius-full);
@@ -126,42 +152,45 @@
     border-color var(--ds-motion-duration-fast) var(--ds-motion-ease-standard);
 }
 
-.zr-chip:hover:not(:disabled) {
+.zr-settings-chip:hover:not(:disabled) {
   background-color: var(--ds-color-interactive-secondary-hover);
   border-color: var(--ds-color-border-strong);
 }
 
-.zr-chip:disabled {
+.zr-settings-chip:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-/* Allocation progress bar */
+/* Allocation progress bar (GPU-composited transform) */
 .zr-alloc-bar-track {
+  position: relative;
   width: 100%;
   height: 8px;
   border-radius: var(--ds-radius-full);
   background-color: var(--ds-color-bg-muted);
   overflow: hidden;
-  display: flex;
+}
+
+.zr-alloc-bar-fill--zone,
+.zr-alloc-bar-fill--trend,
+.zr-alloc-bar-fill--danger {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transition: transform var(--ds-motion-duration-normal) var(--ds-motion-ease-standard);
 }
 
 .zr-alloc-bar-fill--zone {
-  height: 100%;
   background-color: var(--ds-color-interactive-primary-default);
-  transition: width var(--ds-motion-duration-normal) var(--ds-motion-ease-standard);
 }
 
 .zr-alloc-bar-fill--trend {
-  height: 100%;
   background-color: var(--ds-color-fg-success);
-  transition: width var(--ds-motion-duration-normal) var(--ds-motion-ease-standard);
 }
 
 .zr-alloc-bar-fill--danger {
-  height: 100%;
   background-color: var(--ds-color-interactive-danger-default);
-  transition: width var(--ds-motion-duration-normal) var(--ds-motion-ease-standard);
 }
 
 /* Inline callout banners */
@@ -273,7 +302,7 @@
 }
 
 /* Native select styled like TextField */
-.zr-select {
+.zr-settings-select {
   width: 100%;
   min-height: var(--ds-component-text-field-height);
   padding: 0 var(--ds-component-text-field-padding-x);
@@ -286,7 +315,7 @@
   cursor: pointer;
 }
 
-.zr-select:focus {
+.zr-settings-select:focus {
   outline: none;
   background-color: var(--ds-color-bg-canvas);
   border-color: var(--ds-color-border-focus);
