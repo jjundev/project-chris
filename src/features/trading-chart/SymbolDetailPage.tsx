@@ -856,6 +856,7 @@ export function SymbolDetailPage() {
 
       candleSeries = chart.addCandlestickSeries({
         visible: isCandle,
+        priceScaleId: 'right',
         upColor: colors.success,
         downColor: colors.danger,
         borderUpColor: colors.success,
@@ -873,6 +874,7 @@ export function SymbolDetailPage() {
 
       lineSeries = chart.addLineSeries({
         visible: !isCandle,
+        priceScaleId: 'right',
         color: colors.success,
         lineWidth: 2,
         priceLineVisible: false,

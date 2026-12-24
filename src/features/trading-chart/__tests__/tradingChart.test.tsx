@@ -18,10 +18,16 @@ const chartTestBridge: {
     | null;
   lastCandles: Array<{ time: number }>;
   volumeApplyOptions: ReturnType<typeof vi.fn> | null;
+  chartApplyOptions: ReturnType<typeof vi.fn> | null;
+  candleSeriesOptions: Record<string, unknown> | null;
+  lineSeriesOptions: Record<string, unknown> | null;
 } = {
   crosshairMoveListener: null,
   lastCandles: [],
   volumeApplyOptions: null,
+  chartApplyOptions: null,
+  candleSeriesOptions: null,
+  lineSeriesOptions: null,
 };
 
 vi.mock('lightweight-charts', async (importOriginal) => {
@@ -49,13 +55,21 @@ vi.mock('lightweight-charts', async (importOriginal) => {
       const candleSeries = makeSeries(true);
       const lineSeries = makeSeries(false);
       const volumeSeries = makeSeries(false);
+      const chartApplyOptions = vi.fn();
       chartTestBridge.volumeApplyOptions = volumeSeries.applyOptions;
+      chartTestBridge.chartApplyOptions = chartApplyOptions;
 
       return {
-        addCandlestickSeries: vi.fn(() => candleSeries),
-        addLineSeries: vi.fn(() => lineSeries),
+        addCandlestickSeries: vi.fn((opts?: Record<string, unknown>) => {
+          chartTestBridge.candleSeriesOptions = opts ?? null;
+          return candleSeries;
+        }),
+        addLineSeries: vi.fn((opts?: Record<string, unknown>) => {
+          chartTestBridge.lineSeriesOptions = opts ?? null;
+          return lineSeries;
+        }),
         addHistogramSeries: vi.fn(() => volumeSeries),
-        applyOptions: vi.fn(),
+        applyOptions: chartApplyOptions,
         priceScale: vi.fn(() => ({ applyOptions: vi.fn() })),
         timeScale: vi.fn(() => ({
           subscribeVisibleLogicalRangeChange: vi.fn(),
@@ -257,6 +271,9 @@ describe('OrderbookView & SymbolDetailPage (Toss Chart Redesign)', () => {
       local: false,
       csrf: 'admin-csrf',
     });
+    chartTestBridge.candleSeriesOptions = null;
+    chartTestBridge.lineSeriesOptions = null;
+    chartTestBridge.chartApplyOptions = null;
   });
 
   afterEach(() => {
@@ -659,6 +676,53 @@ describe('OrderbookView & SymbolDetailPage (Toss Chart Redesign)', () => {
       await waitFor(() => {
         expect(screen.getByTestId('chart-high-callout')).toHaveTextContent('종가 최고 $900.00');
         expect(screen.getByTestId('chart-low-callout')).toHaveTextContent('종가 최저 $880.00');
+      });
+    } finally {
+      window.ResizeObserver = origResizeObserver;
+      HTMLCanvasElement.prototype.getContext = origGetContext;
+      window.requestAnimationFrame = origRaf;
+    }
+  });
+
+  it('pins candle and line series to the right price scale even when detailedChart starts off', async () => {
+    const origResizeObserver = window.ResizeObserver;
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    const origRaf = window.requestAnimationFrame;
+
+    window.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({})) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+    window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+      cb(0);
+      return 1;
+    }) as typeof window.requestAnimationFrame;
+
+    try {
+      renderSymbolDetail('/markets/BTCUSDT');
+
+      await waitFor(() => {
+        expect(chartTestBridge.candleSeriesOptions).not.toBeNull();
+        expect(chartTestBridge.lineSeriesOptions).not.toBeNull();
+      });
+
+      // Must explicitly pin to 'right' so lightweight-charts does not attach series to 'left'
+      // when rightPriceScale.visible starts as false (detailedChart = false).
+      expect(chartTestBridge.candleSeriesOptions?.priceScaleId).toBe('right');
+      expect(chartTestBridge.lineSeriesOptions?.priceScaleId).toBe('right');
+
+      // Toggling detailed chart ON must reveal the right price scale & time scale
+      fireEvent.click(screen.getByTestId('toggle-detailed-chart'));
+
+      await waitFor(() => {
+        expect(chartTestBridge.chartApplyOptions).toHaveBeenCalledWith(
+          expect.objectContaining({
+            rightPriceScale: expect.objectContaining({ visible: true }),
+            timeScale: expect.objectContaining({ visible: true }),
+          }),
+        );
       });
     } finally {
       window.ResizeObserver = origResizeObserver;
