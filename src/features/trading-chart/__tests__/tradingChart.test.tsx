@@ -516,4 +516,71 @@ describe('OrderbookView & SymbolDetailPage (Toss Chart Redesign)', () => {
       HTMLCanvasElement.prototype.getContext = origGetContext;
     }
   });
+
+  it('plays left-to-right chart reveal curtain on load and timeframe switch, dismisses on pointerDown, and respects reduced motion', async () => {
+    const origResizeObserver = window.ResizeObserver;
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    const origMatchMedia = window.matchMedia;
+
+    window.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({})) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+    window.matchMedia = vi.fn(() => ({
+      matches: false,
+      media: '(prefers-reduced-motion: reduce)',
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+
+    try {
+      const { unmount } = renderSymbolDetail('/markets/BTCUSDT');
+
+      // Initial candle load mounts the reveal curtain
+      const firstCurtain = await screen.findByTestId('chart-reveal-curtain');
+      expect(firstCurtain).toHaveAttribute('data-reveal-seq', '1');
+
+      // Finishing CSS animation unmounts the curtain
+      fireEvent.animationEnd(firstCurtain);
+      expect(screen.queryByTestId('chart-reveal-curtain')).not.toBeInTheDocument();
+
+      // Switching timeframe replays the reveal curtain with incremented seq
+      fireEvent.click(screen.getByRole('button', { name: '1h' }));
+      const secondCurtain = await screen.findByTestId('chart-reveal-curtain');
+      expect(secondCurtain).toHaveAttribute('data-reveal-seq', '2');
+
+      // Pointer interaction immediately dismisses the curtain without blocking input
+      const viewport = secondCurtain.parentElement as HTMLElement;
+      fireEvent.pointerDown(viewport);
+      expect(screen.queryByTestId('chart-reveal-curtain')).not.toBeInTheDocument();
+
+      unmount();
+
+      // prefers-reduced-motion: reduce suppresses the reveal curtain entirely
+      window.matchMedia = vi.fn(() => ({
+        matches: true,
+        media: '(prefers-reduced-motion: reduce)',
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })) as unknown as typeof window.matchMedia;
+
+      renderSymbolDetail('/markets/ETHUSDT');
+      await screen.findByTestId('hero-period-delta');
+      expect(screen.queryByTestId('chart-reveal-curtain')).not.toBeInTheDocument();
+    } finally {
+      window.ResizeObserver = origResizeObserver;
+      HTMLCanvasElement.prototype.getContext = origGetContext;
+      window.matchMedia = origMatchMedia;
+    }
+  });
 });

@@ -88,6 +88,7 @@ import './tradingChart.css';
 
 const CHART_INTERVALS: readonly CandleInterval[] = ['1m', '5m', '15m', '1h', '4h', '1d'];
 const BADGE_MIN_GAP_PX = 22;
+const CHART_REVEAL_FALLBACK_MS = 920;
 
 type SymbolDetailTab = 'chart' | 'strategy' | 'orderbook' | 'fills';
 
@@ -154,6 +155,13 @@ function supportsChartCanvas(): boolean {
   }
 }
 
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 export function SymbolDetailPage() {
   const { symbol: rawSymbol } = useParams<{ symbol: string }>();
   const symbol = (rawSymbol || 'BTCUSDT').trim().toUpperCase();
@@ -171,6 +179,8 @@ export function SymbolDetailPage() {
   const [chartType, setChartType] = useState<TradingChartType>(initialChartView.chartType);
   const [detailedChart, setDetailedChart] = useState<boolean>(initialChartView.detailedChart);
   const [isTypeCrossfading, setIsTypeCrossfading] = useState(false);
+  const [revealSeq, setRevealSeq] = useState(0);
+  const [isRevealing, setIsRevealing] = useState(false);
 
   const [activeTab, setActiveTab] = useState<SymbolDetailTab>('chart');
   const [interval, setIntervalState] = useState<CandleInterval>('15m');
@@ -225,6 +235,34 @@ export function SymbolDetailPage() {
   const chartHelperEnabledRef = useRef(prefs.chartHelperEnabled);
   const candlesReqSeqRef = useRef(0);
   const prevSymbolRef = useRef(symbol);
+  const revealTimerRef = useRef<number | null>(null);
+
+  const cancelReveal = useCallback(() => {
+    if (revealTimerRef.current !== null) {
+      window.clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+    setIsRevealing(false);
+  }, []);
+
+  const triggerReveal = useCallback(() => {
+    if (prefersReducedMotion()) {
+      cancelReveal();
+      return;
+    }
+    if (revealTimerRef.current !== null) {
+      window.clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+    setRevealSeq((prev) => prev + 1);
+    setIsRevealing(true);
+    revealTimerRef.current = window.setTimeout(() => {
+      revealTimerRef.current = null;
+      setIsRevealing(false);
+    }, CHART_REVEAL_FALLBACK_MS);
+  }, [cancelReveal]);
+
+  useEffect(() => cancelReveal, [cancelReveal]);
 
   fitAllLinesRef.current = fitAllLines;
   detailedChartRef.current = detailedChart;
@@ -257,8 +295,9 @@ export function SymbolDetailPage() {
       setHighLowLabels({ high: null, low: null });
       setScrubState(null);
       highlightedVolTimeRef.current = null;
+      cancelReveal();
     }
-  }, [symbol]);
+  }, [symbol, cancelReveal]);
 
   useEffect(() => {
     setScrubState(null);
@@ -345,6 +384,7 @@ export function SymbolDetailPage() {
   // Fetch candles whenever symbol, interval, exchange, or mode changes
   const fetchCandles = useCallback(async () => {
     const seq = ++candlesReqSeqRef.current;
+    cancelReveal();
     setIsLoadingCandles(true);
     setCandlesError(null);
 
@@ -355,6 +395,9 @@ export function SymbolDetailPage() {
       if (seq !== candlesReqSeqRef.current) return;
       const list = [...(res.candles ?? [])].sort((a, b) => a.time - b.time);
       setCandles(list);
+      if (list.length > 0) {
+        triggerReveal();
+      }
     } catch (err) {
       if (seq !== candlesReqSeqRef.current) return;
       setCandlesError(err instanceof Error ? err.message : '캔들 데이터를 불러오지 못했어요.');
@@ -363,7 +406,7 @@ export function SymbolDetailPage() {
         setIsLoadingCandles(false);
       }
     }
-  }, [api, mode, symbol, interval]);
+  }, [api, mode, symbol, interval, cancelReveal, triggerReveal]);
 
   useEffect(() => {
     void fetchCandles();
@@ -773,7 +816,7 @@ export function SymbolDetailPage() {
           borderColor: colors.borderStrong,
           timeVisible: true,
           secondsVisible: false,
-          rightOffset: 6,
+          rightOffset: isDetailed ? 3 : 0,
         },
         crosshair: {
           mode: CrosshairMode.Normal,
@@ -1011,6 +1054,7 @@ export function SymbolDetailPage() {
           visible: detailedChart,
           borderVisible: false,
           borderColor: colors.borderStrong,
+          rightOffset: detailedChart ? 3 : 0,
         },
       });
 
@@ -1640,6 +1684,7 @@ export function SymbolDetailPage() {
           <div
             className={`zr-chart-viewport ${isTypeCrossfading ? 'zr-chart-viewport--crossfade' : ''}`.trim()}
             onDoubleClick={handleChartDoubleClick}
+            onPointerDown={isRevealing ? cancelReveal : undefined}
             title="더블클릭하면 최신 캔들과 자동 스케일로 복원돼요"
           >
             <div ref={chartHostRef} className="zr-chart-canvas-host" />
@@ -1723,6 +1768,18 @@ export function SymbolDetailPage() {
                 </div>
               )}
             </div>
+
+            {/* Left-to-right GPU chart reveal curtain on data load */}
+            {isRevealing && !chartFallback && candles.length > 0 && (
+              <div
+                key={revealSeq}
+                className="zr-chart-reveal-curtain"
+                data-testid="chart-reveal-curtain"
+                data-reveal-seq={revealSeq}
+                aria-hidden="true"
+                onAnimationEnd={cancelReveal}
+              />
+            )}
 
             {/* Toss-style Auto-Flipping Vertical OHLCV Scrub Tooltip */}
             <TossScrubTooltip
