@@ -9,6 +9,10 @@ import { ScopeProvider } from '@/core/scope/ScopeContext';
 import { setCustomFetchTransport, type FetchTransport } from '@/core/network/httpClient';
 import { mockFetchTransport, resetMockServer, setMockSession } from '@/core/network/mockServer';
 import {
+  clearAccountRuntimeSummaries,
+  setAccountRuntimeSummary,
+} from '@/core/scope/accountSummaryCache';
+import {
   AccountNewWizardPage,
   AccountsPage,
   NotificationsPage,
@@ -43,6 +47,7 @@ function renderSettingsRoute(initialEntries: string[]) {
 describe('Settings feature pages (S4-1 ~ S4-4)', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    clearAccountRuntimeSummaries();
     document.documentElement.removeAttribute('data-theme');
     resetMockServer();
     setCustomFetchTransport(mockFetchTransport);
@@ -419,6 +424,69 @@ describe('Settings feature pages (S4-1 ~ S4-4)', () => {
 
       expect(screen.queryByRole('button', { name: /계정 추가/ })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /삭제/ })).not.toBeInTheDocument();
+    });
+
+    it('renders honest fallback for unvisited live accounts and cached runtime status for visited ones', async () => {
+      setMockSession({
+        role: 'guest',
+        username: 'viewer',
+        local: false,
+        csrf: 'guest-csrf',
+      });
+
+      setAccountRuntimeSummary('binance', 'demo', 'acc-live-visited', {
+        bot_running: true,
+        bot_paused_by_user: false,
+        active_symbol_count: 3,
+        total_net_pnl: '219.44',
+      });
+
+      const customTransport: FetchTransport = async (input, init) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url.includes('/api/accounts') && url.includes('mode=demo')) {
+          const isBinance = url.includes('exchange=binance');
+          return new Response(
+            JSON.stringify({
+              accounts: isBinance
+                ? [
+                    {
+                      id: 'acc-live-visited',
+                      label: '바이낸스 방문 계정',
+                      alias: 'alias-visited',
+                      exchange: 'binance',
+                      mode: 'demo',
+                    },
+                    {
+                      id: 'acc-live-unvisited',
+                      label: '바이낸스 미방문 계정',
+                      alias: 'alias-unvisited',
+                      exchange: 'binance',
+                      mode: 'demo',
+                    },
+                  ]
+                : [],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        return mockFetchTransport(input, init);
+      };
+      setCustomFetchTransport(customTransport);
+
+      renderSettingsRoute(['/settings/accounts']);
+
+      await waitFor(() => {
+        expect(screen.getByText('바이낸스 방문 계정')).toBeInTheDocument();
+        expect(screen.getByText('바이낸스 미방문 계정')).toBeInTheDocument();
+      });
+
+      // Visited account shows real runtime summary from in-memory cache
+      expect(screen.getByText('운용 중')).toBeInTheDocument();
+      expect(screen.getByText('활성 3종목 · 총 손익 +219.44 USDT')).toBeInTheDocument();
+
+      // Unvisited account shows honest prompt and NEVER fabricates "대기 중"
+      expect(screen.getByText('선택해 현황 보기')).toBeInTheDocument();
+      expect(screen.queryByText('대기 중')).not.toBeInTheDocument();
     });
   });
 

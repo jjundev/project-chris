@@ -6,6 +6,10 @@ import { Badge, BottomSheet, Button, Card, EmptyState, Tab } from '@/components/
 import { useAuth } from '@/core/auth/AuthContext';
 import { createScopedApi } from '@/core/network/httpClient';
 import { formatSignedUsdt } from '@/core/math/decimal';
+import {
+  resolveAccountRuntimeSummary,
+  useAccountRuntimeSummaryVersion,
+} from './accountSummaryCache';
 import { formatExchangeLabel, useScope } from './ScopeContext';
 
 const EXCHANGES: ExchangeId[] = ['binance', 'bybit'];
@@ -13,6 +17,7 @@ const EXCHANGES: ExchangeId[] = ['binance', 'bybit'];
 export function ScopeSheet() {
   const navigate = useNavigate();
   const { isAdmin } = useAuth();
+  useAccountRuntimeSummaryVersion();
   const {
     exchange,
     mode,
@@ -160,8 +165,12 @@ export function ScopeSheet() {
                   {list.map((acc) => {
                     const isSelected =
                       acc.id === accountId && acc.exchange === exchange && acc.mode === mode;
-                    const isRunning = Boolean(acc.bot_running && !acc.bot_paused_by_user);
-                    const pnlNum = acc.total_net_pnl ? Number(acc.total_net_pnl) : null;
+                    const runtime = resolveAccountRuntimeSummary(acc);
+                    const isRunning = runtime
+                      ? Boolean(runtime.bot_running && !runtime.bot_paused_by_user)
+                      : false;
+                    const pnlNum =
+                      runtime?.total_net_pnl != null ? Number(runtime.total_net_pnl) : null;
                     const pnlClass =
                       pnlNum === null
                         ? 'ds-fg-secondary'
@@ -188,23 +197,37 @@ export function ScopeSheet() {
                             <span className="ds-type-body1" style={{ fontWeight: 600 }}>
                               {acc.label}
                             </span>
-                            <Badge tone={isRunning ? 'success' : 'neutral'}>
-                              {isRunning ? '운용 중' : '대기 중'}
-                            </Badge>
+                            {runtime && (
+                              <Badge tone={isRunning ? 'success' : 'neutral'}>
+                                {isRunning ? '운용 중' : '대기 중'}
+                              </Badge>
+                            )}
                           </div>
                           {isSelected && (
                             <Check size={20} className="ds-fg-brand" aria-hidden="true" />
                           )}
                         </div>
-                        <div className="zr-row-between ds-type-caption1 ds-fg-secondary">
-                          <span>활성 {acc.active_symbol_count ?? 0}종목</span>
-                          <span className={`ds-tabular-nums ${pnlClass}`} style={{ fontWeight: 600 }}>
-                            총 손익{' '}
-                            {acc.total_net_pnl != null
-                              ? `${formatSignedUsdt(acc.total_net_pnl)} USDT`
-                              : '확인 중'}
-                          </span>
-                        </div>
+                        {runtime ? (
+                          <div className="zr-row-between ds-type-caption1 ds-fg-secondary">
+                            <span>활성 {runtime.active_symbol_count}종목</span>
+                            <span
+                              className={`ds-tabular-nums ${pnlClass}`}
+                              style={{ fontWeight: 600 }}
+                            >
+                              총 손익{' '}
+                              {runtime.total_net_pnl != null
+                                ? `${formatSignedUsdt(runtime.total_net_pnl)} USDT`
+                                : '확인 중'}
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="zr-row-between ds-type-caption1 ds-fg-secondary">
+                            <span className="ds-mono">
+                              {acc.alias ? `별칭 · ${acc.alias}` : `ID · ${acc.id}`}
+                            </span>
+                            <span className="ds-fg-tertiary">선택해 현황 보기</span>
+                          </div>
+                        )}
                       </Card>
                     );
                   })}

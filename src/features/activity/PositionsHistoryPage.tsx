@@ -19,7 +19,7 @@ import {
   formatUsdt,
 } from '@/core/math/decimal';
 import type { PositionHistoryRecord } from '@/types/domain';
-import { getPnlToneClass } from './activityUtils';
+import { getCloseReasonLabel, getPnlToneClass } from './activityUtils';
 import './activity.css';
 
 interface PositionHistoryApiResponse {
@@ -151,67 +151,95 @@ export function PositionsHistoryPage() {
             />
           ) : (
             <div className="act-ledger-list">
-              {filteredRecords.map((item) => (
-                <Card key={item.id} variant="elevated" padding="compact">
-                  <div className="zr-row-between">
-                    <div className="zr-row">
-                      <SymbolBadge symbol={item.symbol} size="sm" />
-                      <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-0-5)' }}>
-                        <div className="zr-row">
-                          <span className="ds-type-body2" style={{ fontWeight: 600 }}>
-                            {formatSymbolDisplay(item.symbol)}
+              {filteredRecords.map((item) => {
+                const hasPrices = Boolean(
+                  item.entry_price &&
+                    item.exit_price &&
+                    item.entry_price !== '—' &&
+                    item.exit_price !== '—',
+                );
+                return (
+                  <Card key={item.id} variant="elevated" padding="compact">
+                    <div className="zr-row-between">
+                      <div className="zr-row">
+                        <SymbolBadge symbol={item.symbol} size="sm" />
+                        <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-0-5)' }}>
+                          <div className="zr-row">
+                            <span className="ds-type-body2" style={{ fontWeight: 600 }}>
+                              {formatSymbolDisplay(item.symbol)}
+                            </span>
+                            <Badge tone={item.side === 'LONG' ? 'success' : 'danger'}>
+                              {item.side}
+                            </Badge>
+                            {item.complete === false && <Badge tone="warning">미확정</Badge>}
+                          </div>
+                          <span className="ds-type-caption2 ds-fg-tertiary ds-tabular-nums">
+                            {formatKstTime(item.opened_at)} → {formatKstTime(item.closed_at)}
                           </span>
-                          <Badge tone={item.side === 'LONG' ? 'success' : 'danger'}>
-                            {item.side}
-                          </Badge>
                         </div>
+                      </div>
+
+                      <div style={{ textAlign: 'right' }}>
+                        <p
+                          className={`ds-type-body1 ds-tabular-nums ${getPnlToneClass(item.net_pnl)}`}
+                          style={{ fontWeight: 700 }}
+                        >
+                          {formatSignedUsdt(item.net_pnl, 2)} USDT
+                        </p>
                         <span className="ds-type-caption2 ds-fg-tertiary ds-tabular-nums">
-                          {formatKstTime(item.opened_at)} → {formatKstTime(item.closed_at)}
+                          수수료 {formatUsdt(item.commission, 2)}
                         </span>
                       </div>
                     </div>
 
-                    <div style={{ textAlign: 'right' }}>
-                      <p
-                        className={`ds-type-body1 ds-tabular-nums ${getPnlToneClass(item.net_pnl)}`}
-                        style={{ fontWeight: 700 }}
-                      >
-                        {formatSignedUsdt(item.net_pnl, 2)} USDT
-                      </p>
-                      <span className="ds-type-caption2 ds-fg-tertiary ds-tabular-nums">
-                        수수료 {formatUsdt(item.commission, 2)}
-                      </span>
+                    <div className="act-meta-grid">
+                      {hasPrices ? (
+                        <>
+                          <div className="act-meta-item">
+                            <span className="act-meta-label">진입가</span>
+                            <span className="act-meta-value ds-tabular-nums">
+                              {formatPrice(item.symbol, item.entry_price)}
+                            </span>
+                          </div>
+                          <div className="act-meta-item">
+                            <span className="act-meta-label">청산가</span>
+                            <span className="act-meta-value ds-tabular-nums">
+                              {formatPrice(item.symbol, item.exit_price)}
+                            </span>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="act-meta-item">
+                            <span className="act-meta-label">청산 사유</span>
+                            <span className="act-meta-value">
+                              {getCloseReasonLabel(item.close_reason)}
+                            </span>
+                          </div>
+                          <div className="act-meta-item">
+                            <span className="act-meta-label">회복 회차</span>
+                            <span className="act-meta-value ds-tabular-nums">
+                              {item.recovery_round != null ? `${item.recovery_round}회차` : '-'}
+                            </span>
+                          </div>
+                        </>
+                      )}
+                      <div className="act-meta-item">
+                        <span className="act-meta-label">수량</span>
+                        <span className="act-meta-value ds-tabular-nums">
+                          {formatQty(item.quantity, 4)}
+                        </span>
+                      </div>
+                      <div className="act-meta-item">
+                        <span className="act-meta-label">실현 손익 (수수료 전)</span>
+                        <span className="act-meta-value ds-tabular-nums">
+                          {formatSignedUsdt(item.realized_pnl, 2)} USDT
+                        </span>
+                      </div>
                     </div>
-                  </div>
-
-                  <div className="act-meta-grid">
-                    <div className="act-meta-item">
-                      <span className="act-meta-label">진입가</span>
-                      <span className="act-meta-value ds-tabular-nums">
-                        {formatPrice(item.symbol, item.entry_price)}
-                      </span>
-                    </div>
-                    <div className="act-meta-item">
-                      <span className="act-meta-label">청산가</span>
-                      <span className="act-meta-value ds-tabular-nums">
-                        {formatPrice(item.symbol, item.exit_price)}
-                      </span>
-                    </div>
-                    <div className="act-meta-item">
-                      <span className="act-meta-label">수량</span>
-                      <span className="act-meta-value ds-tabular-nums">
-                        {formatQty(item.quantity, 4)}
-                      </span>
-                    </div>
-                    <div className="act-meta-item">
-                      <span className="act-meta-label">실현 손익 (수수료 전)</span>
-                      <span className="act-meta-value ds-tabular-nums">
-                        {formatSignedUsdt(item.realized_pnl, 2)} USDT
-                      </span>
-                    </div>
-                  </div>
-                </Card>
-              ))}
+                  </Card>
+                );
+              })}
             </div>
           )}
         </>

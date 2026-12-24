@@ -464,4 +464,228 @@ describe('Subagent D — Activity, Analytics, Ledgers, Health & Logs', () => {
     fireEvent.click(screen.getByRole('button', { name: '화면 비우기' }));
     expect(screen.getByText('표시할 로그가 없어요')).toBeInTheDocument();
   });
+
+  it('Live-contract QA: OrdersPage omits fake 0/ORDER, shows exact-coverage VWAP & action, and falls back to client_order_id when unmatched', async () => {
+    const customTransport: FetchTransport = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/history?') && !url.includes('/history/fills')) {
+        return new Response(
+          JSON.stringify({
+            fills: [],
+            orders: [
+              {
+                id: 'live-1',
+                exchange_order_id: '28744365199',
+                client_order_id: 'zrp-reentry-1',
+                symbol: 'BTCUSDT',
+                side: 'BUY',
+                position_side: 'LONG',
+                type: null,
+                price: null,
+                status: 'FILLED',
+                quantity: '0.002',
+                filled_quantity: '0.002',
+                executed_avg_price: '48831.9',
+                executed_fill_count: 2,
+                order_action: 'reentry',
+                source: 'realtime',
+                updated_at: Date.now() - 10_000,
+              },
+              {
+                id: 'live-2',
+                exchange_order_id: '28744365200',
+                client_order_id: 'zrp-open-2',
+                symbol: 'ETHUSDT',
+                side: 'SELL',
+                position_side: 'SHORT',
+                type: null,
+                price: null,
+                status: 'NEW',
+                quantity: '0.5',
+                filled_quantity: '0',
+                source: 'rest',
+                updated_at: Date.now() - 20_000,
+              },
+            ],
+            rest_orders: [],
+            income: [],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return mockFetchTransport(input, init);
+    };
+    setCustomFetchTransport(customTransport);
+
+    renderWithProviders(<OrdersPage />, {
+      initialEntries: ['/activity/orders'],
+      path: '/activity/orders',
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('평균 체결가 (2건)')).toBeInTheDocument();
+      expect(screen.getByText('48,831.90')).toBeInTheDocument();
+      expect(screen.getByText('재진입')).toBeInTheDocument();
+      expect(screen.getByText('zrp-open-2')).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText('ORDER')).not.toBeInTheDocument();
+    expect(screen.queryByText('0.00000')).not.toBeInTheDocument();
+  });
+
+  it('Live-contract QA: PositionsHistoryPage renders close_reason, recovery_round, and 미확정 badge when prices are absent', async () => {
+    const customTransport: FetchTransport = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/position-history')) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                id: 'live-pos-1',
+                symbol: 'BTCUSDT',
+                side: 'LONG',
+                entry_price: null,
+                exit_price: null,
+                quantity: '0.0097',
+                realized_pnl: '11.19',
+                commission: '0.37',
+                net_pnl: '10.82',
+                opened_at: Date.now() - 7_200_000,
+                closed_at: Date.now() - 60_000,
+                close_reason: 'take',
+                recovery_round: 4,
+                complete: true,
+              },
+              {
+                id: 'live-pos-2',
+                symbol: 'ETHUSDT',
+                side: 'SHORT',
+                entry_price: null,
+                exit_price: null,
+                quantity: '0.25',
+                realized_pnl: '-4.20',
+                commission: '0.15',
+                net_pnl: '-4.35',
+                opened_at: Date.now() - 3_600_000,
+                closed_at: Date.now() - 30_000,
+                close_reason: 'emergency',
+                recovery_round: 2,
+                complete: false,
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return mockFetchTransport(input, init);
+    };
+    setCustomFetchTransport(customTransport);
+
+    renderWithProviders(<PositionsHistoryPage />, {
+      initialEntries: ['/activity/positions'],
+      path: '/activity/positions',
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('익절')).toBeInTheDocument();
+      expect(screen.getByText('4회차')).toBeInTheDocument();
+      expect(screen.getByText('긴급청산')).toBeInTheDocument();
+      expect(screen.getByText('2회차')).toBeInTheDocument();
+      expect(screen.getByText('미확정')).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText('진입가')).not.toBeInTheDocument();
+    expect(screen.queryByText('청산가')).not.toBeInTheDocument();
+  });
+
+  it('Live-contract QA: HealthPage translates backend reconciliation codes like rest_snapshot_non_atomic into Korean', async () => {
+    const customTransport: FetchTransport = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/reconciliation')) {
+        const resp: ReconciliationResponse = {
+          items: [
+            {
+              symbol: 'BTCUSDT',
+              status: 'matched',
+              details: {
+                reasons: ['rest_snapshot_non_atomic', 'conditional_orders_unreconciled'],
+              },
+              updated_at: Date.now() - 5_000,
+            },
+          ],
+        };
+        return new Response(JSON.stringify(resp), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return mockFetchTransport(input, init);
+    };
+    setCustomFetchTransport(customTransport);
+
+    renderWithProviders(<HealthPage />, {
+      initialEntries: ['/activity/health'],
+      path: '/activity/health',
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('REST 다중 엔드포인트 순차 조회 시점 차이')).toBeInTheDocument();
+      expect(screen.getByText('조건부 주문 별도 대조')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('rest_snapshot_non_atomic')).not.toBeInTheDocument();
+  });
+
+  it('Live-contract QA: HealthPage recovery tab translates window_complete, orders, and trades_income into Korean', async () => {
+    const customTransport: FetchTransport = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/history-recovery')) {
+        return new Response(
+          JSON.stringify({
+            runs: [
+              {
+                id: 'run-live-1',
+                symbol: 'BTCUSDT',
+                status: 'window_complete',
+                recovered_fills: 0,
+                started_at: Date.now() - 60_000,
+                detail: 'orders',
+              },
+              {
+                id: 'run-live-2',
+                symbol: 'ETHUSDT',
+                status: 'window_complete',
+                recovered_fills: 2,
+                started_at: Date.now() - 30_000,
+                detail: 'trades_income',
+              },
+            ],
+            unresolved_gaps: [],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return mockFetchTransport(input, init);
+    };
+    setCustomFetchTransport(customTransport);
+
+    renderWithProviders(<HealthPage />, {
+      initialEntries: ['/activity/health'],
+      path: '/activity/health',
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: '복구 감사' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('tab', { name: '복구 감사' }));
+
+    await waitFor(() => {
+      expect(screen.getAllByText('구간 완료')).toHaveLength(2);
+      expect(screen.getByText(/주문 이력/)).toBeInTheDocument();
+      expect(screen.getByText(/체결·수수료 이력/)).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText('window_complete')).not.toBeInTheDocument();
+    expect(screen.queryByText('trades_income')).not.toBeInTheDocument();
+  });
 });

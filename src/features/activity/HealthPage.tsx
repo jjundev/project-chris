@@ -30,7 +30,11 @@ import type {
   ReconciliationResponse,
   StreamStatus,
 } from '@/types/domain';
-import { getReconciliationReasonLabel } from './activityUtils';
+import {
+  getReconciliationReasonLabel,
+  getRecoveryDetailLabel,
+  getRecoveryRunStatusMeta,
+} from './activityUtils';
 import './activity.css';
 
 type HealthTab = 'reconciliation' | 'recovery';
@@ -363,7 +367,9 @@ export function HealthPage() {
                           />
                           <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-0-5)' }}>
                             <p className="ds-type-body2" style={{ fontWeight: 600 }}>
-                              {formatSymbolDisplay(gap.symbol)} · {gap.reason}
+                              {formatSymbolDisplay(gap.symbol)} ·{' '}
+                              {getRecoveryDetailLabel(gap.reason) ??
+                                getReconciliationReasonLabel(gap.reason)}
                             </p>
                             <p className="ds-type-caption2 ds-tabular-nums">
                               {formatKstTime(gap.from_time, 'full')} ~{' '}
@@ -387,29 +393,32 @@ export function HealthPage() {
                   />
                 ) : (
                   <div className="act-ledger-list">
-                    {runs.map((run) => (
-                      <Card key={run.id} variant="elevated" padding="compact">
-                        <div className="zr-row-between">
-                          <div className="zr-row">
-                            <SymbolBadge symbol={run.symbol} size="sm" />
-                            <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-0-5)' }}>
-                              <span className="ds-type-body2" style={{ fontWeight: 600 }}>
-                                {formatSymbolDisplay(run.symbol)}
-                              </span>
-                              <span className="ds-type-caption2 ds-fg-tertiary ds-tabular-nums">
-                                {formatKstTime(run.started_at, 'full')}
-                              </span>
+                    {runs.map((run) => {
+                      const statusMeta = getRecoveryRunStatusMeta(run.status);
+                      const detailLabel = getRecoveryDetailLabel(run.detail);
+                      return (
+                        <Card key={run.id} variant="elevated" padding="compact">
+                          <div className="zr-row-between">
+                            <div className="zr-row">
+                              <SymbolBadge symbol={run.symbol} size="sm" />
+                              <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-0-5)' }}>
+                                <span className="ds-type-body2" style={{ fontWeight: 600 }}>
+                                  {formatSymbolDisplay(run.symbol)}
+                                </span>
+                                <span className="ds-type-caption2 ds-fg-tertiary ds-tabular-nums">
+                                  {formatKstTime(run.started_at, 'full')}
+                                </span>
+                              </div>
                             </div>
+                            <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
                           </div>
-                          <Badge tone={run.status === 'completed' ? 'success' : 'warning'}>
-                            {run.status === 'completed' ? '완료' : run.status}
-                          </Badge>
-                        </div>
-                        <p className="ds-type-caption1 ds-fg-secondary ds-tabular-nums">
-                          복구 체결 {run.recovered_fills}건{run.detail ? ` · ${run.detail}` : ''}
-                        </p>
-                      </Card>
-                    ))}
+                          <p className="ds-type-caption1 ds-fg-secondary ds-tabular-nums">
+                            복구 체결 {run.recovered_fills}건
+                            {detailLabel ? ` · ${detailLabel}` : ''}
+                          </p>
+                        </Card>
+                      );
+                    })}
                   </div>
                 )}
               </section>

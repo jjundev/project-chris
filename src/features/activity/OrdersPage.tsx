@@ -17,7 +17,7 @@ import {
   formatSymbolDisplay,
 } from '@/core/math/decimal';
 import type { HistoryResponse, OrderRecord } from '@/types/domain';
-import { mergeAndDedupeOrders } from './activityUtils';
+import { getOrderActionLabel, mergeAndDedupeOrders } from './activityUtils';
 import './activity.css';
 
 export { mergeAndDedupeOrders };
@@ -156,6 +156,9 @@ export function OrdersPage() {
               {filteredOrders.map((order) => {
                 const statusMeta = getOrderStatusMeta(order.status);
                 const isRealtime = order.source === 'realtime';
+                const hasNativeTypeOrPrice = Boolean(
+                  order.type || (order.price !== null && order.price !== undefined && order.price !== ''),
+                );
                 return (
                   <Card
                     key={order.exchange_order_id || order.id}
@@ -191,16 +194,51 @@ export function OrdersPage() {
                     </div>
 
                     <div className="act-meta-grid">
-                      <div className="act-meta-item">
-                        <span className="act-meta-label">주문 유형</span>
-                        <span className="act-meta-value">{order.type}</span>
-                      </div>
-                      <div className="act-meta-item">
-                        <span className="act-meta-label">가격</span>
-                        <span className="act-meta-value ds-tabular-nums">
-                          {formatPrice(order.symbol, order.price)}
-                        </span>
-                      </div>
+                      {hasNativeTypeOrPrice ? (
+                        <>
+                          <div className="act-meta-item">
+                            <span className="act-meta-label">주문 유형</span>
+                            <span className="act-meta-value">{order.type ?? '-'}</span>
+                          </div>
+                          <div className="act-meta-item">
+                            <span className="act-meta-label">가격</span>
+                            <span className="act-meta-value ds-tabular-nums">
+                              {order.price != null ? formatPrice(order.symbol, order.price) : '-'}
+                            </span>
+                          </div>
+                        </>
+                      ) : order.executed_avg_price ? (
+                        <>
+                          <div className="act-meta-item">
+                            <span className="act-meta-label">
+                              평균 체결가 ({order.executed_fill_count ?? 1}건)
+                            </span>
+                            <span className="act-meta-value ds-tabular-nums">
+                              {formatPrice(order.symbol, order.executed_avg_price)}
+                            </span>
+                          </div>
+                          {order.order_action ? (
+                            <div className="act-meta-item">
+                              <span className="act-meta-label">봇 동작</span>
+                              <span className="act-meta-value">
+                                {getOrderActionLabel(order.order_action)}
+                              </span>
+                            </div>
+                          ) : order.client_order_id ? (
+                            <div className="act-meta-item">
+                              <span className="act-meta-label">클라이언트 ID</span>
+                              <span className="act-meta-value ds-mono">
+                                {order.client_order_id}
+                              </span>
+                            </div>
+                          ) : null}
+                        </>
+                      ) : order.client_order_id ? (
+                        <div className="act-meta-item">
+                          <span className="act-meta-label">클라이언트 ID</span>
+                          <span className="act-meta-value ds-mono">{order.client_order_id}</span>
+                        </div>
+                      ) : null}
                       <div className="act-meta-item">
                         <span className="act-meta-label">체결 / 주문 수량</span>
                         <span className="act-meta-value ds-tabular-nums">

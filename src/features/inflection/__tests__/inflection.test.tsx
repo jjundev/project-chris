@@ -380,8 +380,8 @@ describe('InflectionPage component', () => {
     expect(ethChip).toHaveAttribute('data-primary', 'true');
     expect(btcChip).toHaveAttribute('data-primary', 'false');
 
-    // Click [← 과거] -> triggers backfill with end_time and grows loaded bars from 500 to 1,000
-    const backfillBtn = screen.getByRole('button', { name: /← 과거/ });
+    // Click [과거] -> triggers backfill with end_time and grows loaded bars from 500 to 1,000
+    const backfillBtn = screen.getByRole('button', { name: /^과거$/ });
     fireEvent.click(backfillBtn);
 
     await waitFor(() => {

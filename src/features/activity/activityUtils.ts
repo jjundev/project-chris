@@ -5,12 +5,21 @@ import { STORAGE_KEYS } from '@/core/storage/storageKeys';
 
 export const RECONCILIATION_REASON_LABELS: Record<string, string> = {
   history_coverage_unverified: '체결 이력 미검증',
+  rest_snapshot_non_atomic: 'REST 다중 엔드포인트 순차 조회 시점 차이',
+  stream_changed_during_snapshot: '스냅샷 조회 중 실시간 체결 이벤트 발생',
+  invalid_or_incomplete_position_history: '포지션 이력 재구성 검증 대기',
+  position_mismatch: '포지션 수량 차이 감지',
   position_qty_mismatch: '포지션 수량 불일치',
   position_side_mismatch: '포지션 방향 불일치',
   entry_price_mismatch: '진입가 불일치',
   missing_local_position: '로컬 포지션 누락',
   missing_exchange_position: '거래소 포지션 누락',
   open_order_mismatch: '미체결 주문 불일치',
+  conditional_orders_unreconciled: '조건부 주문 별도 대조',
+  order_history_observations_differ: '주문 이력 관측값 차이',
+  order_history_comparison_truncated: '주문 이력 비교 범위 제한',
+  order_fill_observations_differ: '주문-체결 수수료 집계 시점 차이',
+  order_fill_comparison_truncated: '체결 비교 범위 제한',
   balance_drift: '잔고 차이 감지',
   stream_disconnected: '실시간 스트림 끊김',
   stale_snapshot: '스냅샷 지연',
@@ -19,6 +28,88 @@ export const RECONCILIATION_REASON_LABELS: Record<string, string> = {
 
 export function getReconciliationReasonLabel(code: string): string {
   return RECONCILIATION_REASON_LABELS[code] ?? code;
+}
+
+const CLOSE_REASON_LABELS: Record<string, string> = {
+  take: '익절',
+  take_profit: '익절',
+  emergency: '긴급청산',
+  emergency_close: '긴급청산',
+  stop: '손절',
+  stop_loss: '손절',
+  manual: '수동 청산',
+  liquidation: '강제 청산',
+  adl: '자동 디레버리징',
+};
+
+export function getCloseReasonLabel(reason: string | null | undefined): string {
+  if (!reason) return '-';
+  return CLOSE_REASON_LABELS[reason.toLowerCase()] ?? reason;
+}
+
+const ORDER_ACTION_LABELS: Record<string, string> = {
+  entry: '신규 진입',
+  initial: '신규 진입',
+  open: '신규 진입',
+  reentry: '재진입',
+  average: '추가 진입',
+  add: '추가 진입',
+  dca: '추가 진입',
+  take: '익절',
+  take_profit: '익절',
+  emergency: '긴급청산',
+  emergency_close: '긴급청산',
+  close: '청산',
+  stop: '손절',
+  stop_loss: '손절',
+  liquidation: '강제 청산',
+  adl: '자동 디레버리징',
+};
+
+export function getOrderActionLabel(action: string | null | undefined): string {
+  if (!action) return '-';
+  return ORDER_ACTION_LABELS[action.toLowerCase()] ?? action;
+}
+
+export function getRecoveryRunStatusMeta(status: string | null | undefined): {
+  label: string;
+  tone: BadgeTone;
+} {
+  const normalized = (status ?? '').toLowerCase();
+  switch (normalized) {
+    case 'completed':
+      return { label: '완료', tone: 'success' };
+    case 'window_complete':
+      return { label: '구간 완료', tone: 'success' };
+    case 'partial':
+    case 'incomplete':
+    case 'window_incomplete':
+      return { label: '일부 복구', tone: 'warning' };
+    case 'running':
+    case 'in_progress':
+      return { label: '진행 중', tone: 'brand' };
+    case 'failed':
+    case 'error':
+      return { label: '실패', tone: 'danger' };
+    case 'skipped':
+      return { label: '건너뜀', tone: 'neutral' };
+    default:
+      return { label: status || '미확인', tone: 'neutral' };
+  }
+}
+
+const RECOVERY_DETAIL_LABELS: Record<string, string> = {
+  orders: '주문 이력',
+  trades_income: '체결·수수료 이력',
+  fills: '체결 이력',
+  income: '수수료·펀딩비 이력',
+  positions: '포지션 이력',
+  unverified_window: '미검증 구간',
+};
+
+export function getRecoveryDetailLabel(detail: string | null | undefined): string | null {
+  if (!detail) return null;
+  return RECOVERY_DETAIL_LABELS[detail.toLowerCase()] ?? detail;
 }
 
 export function getPnlToneClass(value: NumericLike): string {

@@ -21,6 +21,8 @@ const TRADFI_GRADIENTS: Record<string, { label: string; from: string; to: string
   AVGO: { label: 'AV', from: '#9f1239', to: '#e11d48' },
   TSM: { label: 'TM', from: '#991b1b', to: '#dc2626' },
   SOXL: { label: 'SX', from: '#6d28d9', to: '#8b5cf6' },
+  SOXS: { label: 'XS', from: '#7c2d12', to: '#ea580c' },
+  KORU: { label: 'KR', from: '#1e3a8a', to: '#2563eb' },
   XAU: { label: 'AU', from: '#a16207', to: '#eab308' },
   XAG: { label: 'AG', from: '#475569', to: '#94a3b8' },
   WTI: { label: 'WT', from: '#374151', to: '#6b7280' },

@@ -16,12 +16,17 @@ import {
 import { useAuth } from '@/core/auth/AuthContext';
 import { createScopedApi } from '@/core/network/httpClient';
 import { formatExchangeLabel, useScope } from '@/core/scope/ScopeContext';
+import {
+  resolveAccountRuntimeSummary,
+  useAccountRuntimeSummaryVersion,
+} from '@/core/scope/accountSummaryCache';
 import { formatSignedUsdt } from '@/core/math/decimal';
 import './settings.css';
 
 export function AccountsPage() {
   const navigate = useNavigate();
   const { isAdmin } = useAuth();
+  useAccountRuntimeSummaryVersion();
   const { exchange, mode, activeAccount, selectScope, refreshAccounts } = useScope();
   const { showToast } = useToast();
 
@@ -216,7 +221,10 @@ export function AccountsPage() {
                       activeAccount?.id === acc.id &&
                       exchange === acc.exchange &&
                       mode === acc.mode;
-                    const isRunning = Boolean(acc.bot_running && !acc.bot_paused_by_user);
+                    const runtime = resolveAccountRuntimeSummary(acc);
+                    const isRunning = runtime
+                      ? Boolean(runtime.bot_running && !runtime.bot_paused_by_user)
+                      : false;
 
                     return (
                       <Card key={acc.id} variant="elevated">
@@ -228,9 +236,11 @@ export function AccountsPage() {
                             <Badge tone={acc.mode === 'live' ? 'danger' : 'neutral'} size="sm">
                               {acc.mode === 'live' ? 'LIVE' : 'DEMO'}
                             </Badge>
-                            <Badge tone={isRunning ? 'success' : 'neutral'} size="sm">
-                              {isRunning ? '운용 중' : '대기 중'}
-                            </Badge>
+                            {runtime && (
+                              <Badge tone={isRunning ? 'success' : 'neutral'} size="sm">
+                                {isRunning ? '운용 중' : '대기 중'}
+                              </Badge>
+                            )}
                           </div>
                           {isActive && (
                             <Badge tone="brand" size="sm">
@@ -245,11 +255,15 @@ export function AccountsPage() {
                           <p className="ds-type-caption1 ds-fg-secondary ds-mono">
                             {acc.alias ? `별칭 · ${acc.alias}` : `ID · ${acc.id}`}
                           </p>
-                          {acc.total_net_pnl !== undefined && acc.total_net_pnl !== null && (
+                          {runtime ? (
                             <p className="ds-type-caption1 ds-fg-tertiary ds-tabular-nums">
-                              활성 {acc.active_symbol_count ?? 0}종목 · 총 손익{' '}
-                              {formatSignedUsdt(acc.total_net_pnl)} USDT
+                              활성 {runtime.active_symbol_count}종목
+                              {runtime.total_net_pnl !== null
+                                ? ` · 총 손익 ${formatSignedUsdt(runtime.total_net_pnl)} USDT`
+                                : ''}
                             </p>
+                          ) : (
+                            <p className="ds-type-caption1 ds-fg-tertiary">선택해 현황 보기</p>
                           )}
                         </div>
 

@@ -1229,7 +1229,7 @@ export function InflectionPage() {
             leftIcon={<ArrowLeft size={15} aria-hidden="true" />}
             onClick={() => void handleBackfill()}
           >
-            {isBackfillCapped ? '최대 3,000봉 도달' : '← 과거'}
+            {isBackfillCapped ? '최대 3,000봉 도달' : '과거'}
           </Button>
         </div>
 
