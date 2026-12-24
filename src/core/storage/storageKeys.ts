@@ -1,4 +1,5 @@
 import type { ExchangeId, TradingMode } from '@/types/domain';
+import { clearAccountRuntimeSummaries } from '@/core/scope/accountSummaryCache';
 
 // Exact 7 localStorage key patterns from screen_logic_analysis.md §1.2
 export const STORAGE_KEYS = {
@@ -109,6 +110,7 @@ export function readGlobalWatchlistWithMigration(): string[] {
  * while preserving exchange/mode/watchlist/inflection global preferences.
  */
 export function clearAccountScopedStorage(): void {
+  clearAccountRuntimeSummaries();
   try {
     const toRemove: string[] = [];
     for (let i = 0; i < window.localStorage.length; i += 1) {

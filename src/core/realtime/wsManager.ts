@@ -1,5 +1,6 @@
 import type { CandleInterval, ExchangeId, TradingMode, WsChannel, WsEnvelope } from '@/types/domain';
 import { isUsingMockTransport } from '@/core/network/httpClient';
+import { adaptCandleBar } from '@/core/network/liveAdapter';
 import { generateMockOrderbook } from '@/core/network/mockServer';
 
 export interface WsSubscriptionSpec {
@@ -238,6 +239,15 @@ export function subscribeMarketWs<T = unknown>(
         lastMessageAt = Date.now();
         if (valid.data === null) {
           callbacks.onStale?.();
+          return;
+        }
+        if (spec.channel === 'candle') {
+          const normalizedBar = adaptCandleBar(valid.data);
+          if (!normalizedBar) return;
+          callbacks.onData({
+            ...valid,
+            data: normalizedBar as unknown as T,
+          });
           return;
         }
         callbacks.onData(valid);

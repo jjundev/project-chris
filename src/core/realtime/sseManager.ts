@@ -1,5 +1,6 @@
 import type { AuthRole, ExchangeId, TradingMode } from '@/types/domain';
 import { appendExchangeQuery, isUsingMockTransport, rawFetch } from '@/core/network/httpClient';
+import { adaptSsePositionPayload } from '@/core/network/liveAdapter';
 
 export type SseConnectionState = 'idle' | 'connecting' | 'connected' | 'stale' | 'disabled';
 
@@ -113,7 +114,8 @@ export function subscribePositionSse(options: PositionSseOptions): () => void {
           const rawData = dataLines.join('\n');
           if (!rawData) continue;
           try {
-            onEvent(JSON.parse(rawData));
+            const parsed = JSON.parse(rawData);
+            onEvent(adaptSsePositionPayload(parsed, url));
           } catch {
             // ignore non-JSON keepalive
           }

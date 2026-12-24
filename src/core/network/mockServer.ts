@@ -674,8 +674,11 @@ export const mockFetchTransport: FetchTransport = async (input, init = {}) => {
     return jsonResponse({ ok: true });
   }
 
-  // Market endpoints
-  if (path === '/api/market-marks' && method === 'GET') {
+  // Market endpoints (accept both legacy /api/market-marks and real backend /api/accounts/:id/market-marks)
+  if (
+    (path === '/api/market-marks' || /^\/api\/accounts\/[^/]+\/market-marks$/.test(path)) &&
+    method === 'GET'
+  ) {
     const nowMs = Date.now();
     const marks: Record<string, MarketMark> = {};
     for (const [sym, p] of Object.entries(BASE_PRICES)) {

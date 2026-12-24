@@ -324,8 +324,8 @@ export interface PositionHistoryRecord {
   id: string;
   symbol: string;
   side: PositionSide;
-  entry_price: string;
-  exit_price: string;
+  entry_price?: string | null;
+  exit_price?: string | null;
   quantity: string;
   realized_pnl: string;
   commission: string;
@@ -333,19 +333,26 @@ export interface PositionHistoryRecord {
   opened_at: number;
   closed_at: number;
   strategy?: StrategyType | 'unattributed';
+  close_reason?: string | null;
+  recovery_round?: number | null;
+  complete?: boolean;
 }
 
 export interface OrderRecord {
   id: string;
   exchange_order_id: string;
+  client_order_id?: string | null;
   symbol: string;
   side: 'BUY' | 'SELL';
   position_side?: PositionSide;
-  type: string;
+  type?: string | null;
   status: string;
-  price: string;
+  price?: string | null;
   quantity: string;
   filled_quantity: string;
+  executed_avg_price?: string | null;
+  executed_fill_count?: number;
+  order_action?: string | null;
   source?: 'realtime' | 'rest';
   updated_at: number;
 }

@@ -1,5 +1,10 @@
 import type { AuthRole, ExchangeId } from '@/types/domain';
+import {
+  assertLiveWriteAllowed,
+  LiveWriteBlockedError,
+} from '@/core/network/livePolicy';
 
+export { LiveWriteBlockedError };
 export const SESSION_EXPIRED_EVENT = 'zone-session-expired';
 
 export class GuestReadOnlyError extends Error {
@@ -42,15 +47,29 @@ export function getHttpAuthState(): HttpAuthState {
 }
 
 export type FetchTransport = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+export type TransportMode = 'mock' | 'live';
 
 let customTransport: FetchTransport | null = null;
+let transportMode: TransportMode = 'live';
 
-export function setCustomFetchTransport(transport: FetchTransport | null): void {
+export function setCustomFetchTransport(
+  transport: FetchTransport | null,
+  mode?: TransportMode,
+): void {
   customTransport = transport;
+  if (transport === null) {
+    transportMode = 'live';
+  } else {
+    transportMode = mode ?? 'mock';
+  }
+}
+
+export function getTransportMode(): TransportMode {
+  return transportMode;
 }
 
 export function isUsingMockTransport(): boolean {
-  return customTransport !== null;
+  return transportMode === 'mock';
 }
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -79,6 +98,10 @@ export async function rawFetch(url: string, init: RequestInit = {}): Promise<Res
 
   if (currentAuthState.role === 'guest' && isMutating && !isAuthPath) {
     throw new GuestReadOnlyError('조회 전용 계정입니다.');
+  }
+
+  if (transportMode === 'live') {
+    assertLiveWriteAllowed(url, method, init.body);
   }
 
   const headers = new Headers(init.headers);

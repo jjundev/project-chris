@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import type { AuthRole } from '@/types/domain';
 import { Badge, Button, Card, Dialog, TextField } from '@/components/ui';
 import { isUsingMockTransport } from '@/core/network/httpClient';
+import { getLiveConnectionConfig } from '@/core/network/livePolicy';
 import { mapLoginErrorMessage, useAuth } from './AuthContext';
 
 export interface LoginGateProps {
@@ -20,6 +21,7 @@ export function LoginGate({ targetRole }: LoginGateProps) {
 
   const isAdminGate = targetRole === 'admin';
   const mockMode = isUsingMockTransport();
+  const liveConfig = getLiveConnectionConfig();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,10 +71,15 @@ export function LoginGate({ targetRole }: LoginGateProps) {
     >
       <div className="zr-stack-lg">
         <div className="zr-stack-sm">
-          <div>
+          <div className="zr-row">
             <Badge tone={isAdminGate ? 'brand' : 'neutral'} size="md">
               {isAdminGate ? '관리자' : '조회 전용'}
             </Badge>
+            {!mockMode && (
+              <Badge tone={liveConfig.writesEnabled ? 'brand' : 'warning'} size="md">
+                {liveConfig.writesEnabled ? '실서버' : '실서버 · 조회전용'}
+              </Badge>
+            )}
           </div>
           <h1 className="ds-type-t1">Zone Recovery에 로그인해 주세요</h1>
           <p className="ds-type-body2 ds-fg-secondary">

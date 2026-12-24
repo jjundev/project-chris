@@ -26,7 +26,7 @@ export function isMarkFresh(mark: MarketMark | null, nowMs = Date.now()): boolea
 
 export function MarksProvider({ children }: { children: React.ReactNode }) {
   const { status } = useAuth();
-  const { api, mode } = useScope();
+  const { api, mode, accountId } = useScope();
   const [marks, setMarks] = useState<Record<string, MarketMark>>({});
 
   // rAF batched buffer for high-frequency mark WS updates
@@ -60,9 +60,9 @@ export function MarksProvider({ children }: { children: React.ReactNode }) {
     [flushPending],
   );
 
-  // Global 4s `/api/market-marks` poller
+  // Global 4s `/api/accounts/{id}/market-marks` poller
   useEffect(() => {
-    if (status !== 'authenticated') {
+    if (status !== 'authenticated' || !accountId) {
       setMarks({});
       return;
     }
@@ -71,7 +71,7 @@ export function MarksProvider({ children }: { children: React.ReactNode }) {
     const fetchMarks = async () => {
       try {
         const data = await api.get<{ marks: Record<string, MarketMark> }>(
-          `/api/market-marks?mode=${mode}`,
+          `/api/accounts/${encodeURIComponent(accountId)}/market-marks?mode=${mode}`,
         );
         if (cancelled || !data?.marks) return;
         const nowMs = Date.now();
@@ -107,7 +107,7 @@ export function MarksProvider({ children }: { children: React.ReactNode }) {
         rafRef.current = null;
       }
     };
-  }, [status, api, mode]);
+  }, [status, api, mode, accountId]);
 
   const getMark = useCallback((symbol: string) => marks[symbol.toUpperCase()] ?? null, [marks]);
 

@@ -8,7 +8,7 @@ import type {
 import { Badge, BottomSheet, Button, Card, Dialog, useToast } from '@/components/ui';
 import { useAuth } from '@/core/auth/AuthContext';
 import { useScope } from '@/core/scope/ScopeContext';
-import { ApiError } from '@/core/network/httpClient';
+import { ApiError, LiveWriteBlockedError } from '@/core/network/httpClient';
 import { calcNextTrendCloseKst, formatSymbolDisplay } from '@/core/math/decimal';
 import {
   formatCountdownMmSs,
@@ -139,7 +139,9 @@ export function BotControlSheet({
         await onActionComplete();
       } catch (err) {
         const message =
-          err instanceof ApiError ? err.detail : '존 리커버리 봇 상태를 바꾸지 못했어요.';
+          err instanceof ApiError || err instanceof LiveWriteBlockedError
+            ? err.detail
+            : '존 리커버리 봇 상태를 바꾸지 못했어요.';
         showToast({ message, tone: 'danger' });
       } finally {
         setZoneBusy(false);
@@ -164,7 +166,9 @@ export function BotControlSheet({
         await onActionComplete();
       } catch (err) {
         const message =
-          err instanceof ApiError ? err.detail : '추세추종 봇 상태를 바꾸지 못했어요.';
+          err instanceof ApiError || err instanceof LiveWriteBlockedError
+            ? err.detail
+            : '추세추종 봇 상태를 바꾸지 못했어요.';
         showToast({ message, tone: 'danger' });
       } finally {
         setTrendBusy(false);
@@ -237,7 +241,7 @@ export function BotControlSheet({
       }
     } catch (err) {
       const message =
-        err instanceof ApiError
+        err instanceof ApiError || err instanceof LiveWriteBlockedError
           ? err.detail
           : '긴급 전량 청산 요청을 처리하지 못했어요. 상태를 다시 확인해 주세요.';
       onEmergencyStateChange({

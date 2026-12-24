@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Activity,
@@ -7,8 +8,14 @@ import {
   LogOut,
   Settings,
 } from 'lucide-react';
-import { Badge, Button } from '@/components/ui';
+import { Badge, Button, Card } from '@/components/ui';
 import { useAuth } from '@/core/auth/AuthContext';
+import { isUsingMockTransport } from '@/core/network/httpClient';
+import {
+  getLiveConnectionConfig,
+  LIVE_SCHEMA_WARNING_EVENT,
+  type LiveSchemaWarningDetail,
+} from '@/core/network/livePolicy';
 import { formatExchangeLabel, useScope } from '@/core/scope/ScopeContext';
 import { ScopeSheet } from '@/core/scope/ScopeSheet';
 import { useKstClock } from '@/core/realtime/MarksContext';
@@ -35,10 +42,24 @@ export function AppShell() {
   const { isAdmin, isGuest, isLocal, logout } = useAuth();
   const { exchange, mode, activeAccount, openScopeSheet } = useScope();
   const kstClock = useKstClock();
+  const [schemaWarning, setSchemaWarning] = useState<LiveSchemaWarningDetail | null>(null);
 
   const isRootTab = ROOT_TAB_PATHS.has(location.pathname);
   const wide = isWideRoute(location.pathname);
   const isLive = mode === 'live';
+  const liveConnected = !isUsingMockTransport();
+  const liveConfig = getLiveConnectionConfig();
+
+  useEffect(() => {
+    const onSchemaWarning = (event: Event) => {
+      const detail = (event as CustomEvent<LiveSchemaWarningDetail>).detail;
+      if (detail) {
+        setSchemaWarning(detail);
+      }
+    };
+    window.addEventListener(LIVE_SCHEMA_WARNING_EVENT, onSchemaWarning);
+    return () => window.removeEventListener(LIVE_SCHEMA_WARNING_EVENT, onSchemaWarning);
+  }, []);
 
   const scopeLabel = activeAccount
     ? `${formatExchangeLabel(exchange)} · ${mode.toUpperCase()} · ${activeAccount.label}`
@@ -88,6 +109,23 @@ export function AppShell() {
             >
               {kstClock} KST
             </span>
+            {liveConnected && (
+              <Badge
+                tone={
+                  !liveConfig.writesEnabled
+                    ? 'warning'
+                    : liveConfig.liveTradingWritesEnabled
+                      ? 'brand'
+                      : 'neutral'
+                }
+              >
+                {!liveConfig.writesEnabled
+                  ? '실서버 · 조회전용'
+                  : liveConfig.liveTradingWritesEnabled
+                    ? '실서버'
+                    : '실서버 · DEMO쓰기'}
+              </Badge>
+            )}
             <Badge tone={isAdmin ? 'brand' : 'neutral'}>
               {isAdmin ? '관리자' : isGuest ? '조회 전용' : '세션'}
             </Badge>
@@ -114,6 +152,24 @@ export function AppShell() {
           .filter(Boolean)
           .join(' ')}
       >
+        {schemaWarning && (
+          <div style={{ marginBottom: 'var(--ds-space-3)' }} role="status" aria-live="polite">
+            <Card variant="subtle" padding="compact">
+              <div className="zr-row-between">
+                <p className="ds-type-caption1 ds-fg-secondary">
+                  일부 항목을 원본 응답 형식으로 확인하지 못했어요. 화면은 안전한 기본값으로 표시 중이에요.
+                </p>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSchemaWarning(null)}
+                >
+                  닫기
+                </Button>
+              </div>
+            </Card>
+          </div>
+        )}
         <Outlet />
       </main>
 
