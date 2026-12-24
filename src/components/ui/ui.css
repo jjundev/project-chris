@@ -825,13 +825,13 @@
   position: sticky;
   top: 0;
   z-index: 25;
-  min-height: var(--ds-component-top-bar-height);
+  min-height: calc(var(--ds-component-top-bar-height) + env(safe-area-inset-top, 0px));
   background-color: var(--ds-color-bg-canvas);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--ds-space-2);
-  padding: var(--ds-space-1) var(--ds-layout-page-gutter-mobile);
+  padding: calc(var(--ds-space-1) + env(safe-area-inset-top, 0px)) var(--ds-layout-page-gutter-mobile) var(--ds-space-1);
   margin: calc(var(--ds-space-4) * -1) calc(var(--ds-layout-page-gutter-mobile) * -1) 0;
   transition: border-color var(--ds-motion-duration-fast) var(--ds-motion-ease-standard);
   border-bottom: 1px solid transparent;

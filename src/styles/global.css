@@ -208,7 +208,8 @@ button {
   position: sticky;
   top: 0;
   z-index: 30;
-  height: var(--ds-component-top-bar-height);
+  height: calc(var(--ds-component-top-bar-height) + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
   background-color: var(--ds-color-bg-canvas);
   border-bottom: 1px solid var(--ds-color-border-subtle);
 }

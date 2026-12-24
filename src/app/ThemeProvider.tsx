@@ -51,7 +51,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     } else {
       root.setAttribute('data-theme', mode);
     }
-  }, [mode]);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', resolvedTheme === 'light' ? '#ffffff' : '#10131a');
+    }
+  }, [mode, resolvedTheme]);
 
   const setMode = (next: ThemeMode) => {
     setModeState(next);
