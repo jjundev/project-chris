@@ -25,7 +25,7 @@ function readStoredThemeMode(): ThemeMode {
   } catch {
     // ignore storage errors
   }
-  return 'system';
+  return 'dark';
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {

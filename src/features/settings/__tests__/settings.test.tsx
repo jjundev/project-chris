@@ -113,16 +113,22 @@ describe('Settings feature pages (S4-1 ~ S4-4)', () => {
       // Local session hides logout button
       expect(screen.queryByRole('button', { name: '로그아웃' })).not.toBeInTheDocument();
 
-      // Theme switcher updates documentElement data-theme
-      fireEvent.click(screen.getByRole('button', { name: '다크' }));
+      // Defaults to dark mode when no preference is stored
       expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
-      expect(window.localStorage.getItem('zr_theme_mode')).toBe('dark');
+      expect(screen.getByRole('button', { name: '다크' })).toHaveAttribute('aria-pressed', 'true');
 
+      // Theme switcher updates documentElement data-theme
       fireEvent.click(screen.getByRole('button', { name: '라이트' }));
       expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+      expect(window.localStorage.getItem('zr_theme_mode')).toBe('light');
 
       fireEvent.click(screen.getByRole('button', { name: '시스템' }));
       expect(document.documentElement.getAttribute('data-theme')).toBeNull();
+      expect(window.localStorage.getItem('zr_theme_mode')).toBe('system');
+
+      fireEvent.click(screen.getByRole('button', { name: '다크' }));
+      expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+      expect(window.localStorage.getItem('zr_theme_mode')).toBe('dark');
     });
 
     it('renders 화면·반응 설정 card for both Guest and Admin, persists toggles, and shows unsupported haptics hint', async () => {

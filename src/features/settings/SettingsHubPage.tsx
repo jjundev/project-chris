@@ -166,7 +166,7 @@ export function SettingsHubPage() {
             <div className="zr-stack-sm">
               <h2 className="zr-section-title">화면 테마</h2>
               <p className="ds-type-caption1 ds-fg-secondary">
-                기본값은 기기 설정을 따르며, 원하는 테마로 언제든 바꿀 수 있어요.
+                기본값은 다크 모드이며, 원하는 테마로 언제든 바꿀 수 있어요.
               </p>
             </div>
 
