@@ -185,7 +185,7 @@ export function AnalyticsPage() {
             </Card>
 
             <Card variant="elevated" padding="compact" className="act-kpi-card">
-              <span className="act-kpi-label">익절 승률 · 평균 순이익</span>
+              <span className="act-kpi-label">익절 승률 / 평균 순이익</span>
               <p className="act-kpi-value ds-tabular-nums">
                 {tpStats.winRatePct !== null ? `${tpStats.winRatePct}%` : '-'}
               </p>

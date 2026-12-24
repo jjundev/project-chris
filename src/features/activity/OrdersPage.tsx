@@ -180,7 +180,7 @@ export function OrdersPage() {
                             </span>
                             <Badge tone={order.side === 'BUY' ? 'success' : 'danger'}>
                               {order.side === 'BUY' ? '매수' : '매도'}
-                              {order.position_side ? ` · ${order.position_side}` : ''}
+                              {order.position_side ? ` (${order.position_side})` : ''}
                             </Badge>
                           </div>
                           <span className="ds-type-caption2 ds-fg-tertiary ds-tabular-nums">

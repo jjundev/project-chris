@@ -324,7 +324,7 @@ export function FillsPage() {
               <span className="act-meta-label">수수료 합계 ($)</span>
               <span className="act-meta-value ds-tabular-nums">
                 {formatUsdt(subtotal.commUsdtSum, 4)}
-                {subtotal.hasNonUsdt ? ' · 비-USDT 제외' : ''}
+                {subtotal.hasNonUsdt ? ' (비-USDT 제외)' : ''}
               </span>
             </div>
           </div>

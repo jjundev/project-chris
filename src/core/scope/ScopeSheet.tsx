@@ -243,8 +243,9 @@ export function ScopeSheet() {
                           </div>
                         ) : (
                           <div className="zr-row-between ds-type-caption1 ds-fg-secondary">
-                            <span className="ds-mono">
-                              {acc.alias ? `별칭 · ${acc.alias}` : `ID · ${acc.id}`}
+                            <span className="zr-kv-inline">
+                              <span className="ds-fg-tertiary">{acc.alias ? '별칭' : 'ID'}</span>
+                              <span className="ds-mono">{acc.alias ?? acc.id}</span>
                             </span>
                             <span className="ds-fg-tertiary">선택해 현황 보기</span>
                           </div>

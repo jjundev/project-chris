@@ -107,9 +107,10 @@ export function AppShell() {
     return () => window.removeEventListener(LIVE_SCHEMA_WARNING_EVENT, onSchemaWarning);
   }, []);
 
-  const scopeLabel = activeAccount
-    ? `${formatExchangeLabel(exchange)} · ${mode.toUpperCase()} · ${activeAccount.label}`
-    : `${formatExchangeLabel(exchange)} · ${mode.toUpperCase()} · 계좌 선택`;
+  const exchangeLabel = formatExchangeLabel(exchange);
+  const modeLabel = mode.toUpperCase();
+  const accountDisplayLabel = activeAccount ? activeAccount.label : '계좌 선택';
+  const scopeLabel = `${exchangeLabel} ${modeLabel} ${accountDisplayLabel}`;
 
   return (
     <div className="zr-shell">
@@ -127,7 +128,11 @@ export function AppShell() {
             aria-label={`현재 계좌 범위: ${scopeLabel}. 눌러서 계좌 변경`}
           >
             {isLive && <span className="zr-live-dot" aria-hidden="true" />}
-            <span className="zr-scope-pill-text">{scopeLabel}</span>
+            <span className="zr-scope-pill-text">
+              <span className="zr-scope-pill-exchange">{exchangeLabel}</span>
+              <span className="zr-scope-pill-mode">{modeLabel}</span>
+              <span className="zr-scope-pill-account">{accountDisplayLabel}</span>
+            </span>
             <ChevronDown size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
           </button>
 
@@ -170,10 +175,10 @@ export function AppShell() {
                 }
               >
                 {!liveConfig.writesEnabled
-                  ? '실서버 · 조회전용'
+                  ? '실서버 (조회전용)'
                   : liveConfig.liveTradingWritesEnabled
                     ? '실서버'
-                    : '실서버 · DEMO쓰기'}
+                    : '실서버 (DEMO 쓰기)'}
               </Badge>
             )}
             <Badge tone={isAdmin ? 'brand' : 'neutral'}>

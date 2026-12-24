@@ -527,7 +527,6 @@ export function HomePage() {
                 </p>
                 <div className="zr-home-banner-meta">
                   <span className="ds-tabular-nums">활성 {activeSymbolCount}종목</span>
-                  <span aria-hidden="true">·</span>
                   <span className="zr-home-banner-clock ds-tabular-nums">
                     <Clock size={14} aria-hidden="true" />
                     <span>{kstClock} KST</span>
@@ -689,7 +688,11 @@ export function HomePage() {
                             </span>
                           }
                           subtitle={
-                            <span className="ds-tabular-nums">{qtyParts.join(' · ')}</span>
+                            <span className="zr-meta-inline ds-tabular-nums">
+                              {qtyParts.map((part) => (
+                                <span key={part}>{part}</span>
+                              ))}
+                            </span>
                           }
                           right={
                             <div className="zr-home-position-pnl">

@@ -255,7 +255,7 @@ export function AccountNewWizardPage() {
 
               <div className="zr-kv-list">
                 <div className="zr-kv-row">
-                  <span className="ds-type-body2 ds-fg-secondary">거래소 · 모드</span>
+                  <span className="ds-type-body2 ds-fg-secondary">거래소 및 모드</span>
                   <div className="zr-row">
                     <Badge tone="brand" size="sm">
                       {formatExchangeLabel(probeResult.exchange)}

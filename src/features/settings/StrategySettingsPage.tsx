@@ -576,7 +576,7 @@ export function StrategySettingsPage() {
                 <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-1-5)' }}>
                   <div className="zr-row-between">
                     <span className="ds-type-caption1 ds-fg-secondary">
-                      배정 합계 (존 {zoneUnits}U · 추세 {trendUnits}U)
+                      배정 합계 (존 {zoneUnits}U, 추세 {trendUnits}U)
                     </span>
                     <span
                       className={`ds-type-caption1 ds-tabular-nums ${
@@ -667,7 +667,7 @@ export function StrategySettingsPage() {
                       : 0;
 
                   const subtitle = isZone
-                    ? `존 갭 ${entry.zone.zone_gap_pct}% · 익절 ${entry.zone.target_profit_pct}% · ${entry.zone.martingale_multiplier}배`
+                    ? `존 갭 ${entry.zone.zone_gap_pct}%, 익절 ${entry.zone.target_profit_pct}%, ${entry.zone.martingale_multiplier}배`
                     : isTrend
                       ? `추세 목표 익절 ${entry.trend.trend_tp_pct}%`
                       : '배정된 전략 없음';
@@ -992,7 +992,7 @@ export function StrategySettingsPage() {
                 <div className="zr-callout zr-callout--subtle">
                   <Info size={16} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                   <span className="ds-tabular-nums">
-                    내부 운용값(레버리지 {sheetDraft.trend.leverage ?? 5}x · 1회 주문{' '}
+                    내부 운용값(레버리지 {sheetDraft.trend.leverage ?? 5}x, 1회 주문{' '}
                     {sheetDraft.trend.order_units ?? 5}U)은 저장 시 그대로 보존돼요.
                   </span>
                 </div>

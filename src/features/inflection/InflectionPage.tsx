@@ -1272,7 +1272,7 @@ export function InflectionPage() {
   const activeRenderLabel =
     RENDER_MODE_OPTIONS.find((opt) => opt.value === renderMode)?.label ?? '캔들+라인';
   const activeScaleLabel = scaleMode === 'pct' ? '% 비교' : '파동';
-  const mobileFilterSummary = `${interval} · ${activeScaleLabel} · ${activeRenderLabel} · n=${windowN}`;
+  const mobileFilterSummary = `${interval} / ${activeScaleLabel} / ${activeRenderLabel} / n=${windowN}`;
 
   return (
     <div className="inf-page">
@@ -1414,7 +1414,7 @@ export function InflectionPage() {
         {scaleMode === 'pct' && (
           <div className="inf-pct-caption" role="note">
             <Info size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
-            <span>기준 시점(C₀) 대비 변동률 · 과거 데이터 불러오면 기준 재계산</span>
+            <span>기준 시점(C₀) 대비 변동률 (과거 데이터 로드 시 재계산)</span>
           </div>
         )}
       </section>
@@ -1528,14 +1528,14 @@ export function InflectionPage() {
                 기준: <strong>{formatSymbolDisplay(primarySymbol)}</strong>
               </span>
               <span className="ds-tabular-nums">
-                · 로드된 봉 {primaryBarCount.toLocaleString()} / {MAX_BARS.toLocaleString()}
+                로드된 봉 {primaryBarCount.toLocaleString()} / {MAX_BARS.toLocaleString()}
               </span>
             </div>
             <div className="inf-chart-meta">
               <span>
                 {scaleMode === 'wave' ? '독립 파형 비교' : '수익률(%) 정규화'}
               </span>
-              <span>· 피벗 n={windowN}</span>
+              <span>피벗 n={windowN}</span>
             </div>
           </div>
 

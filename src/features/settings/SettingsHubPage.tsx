@@ -100,12 +100,15 @@ export function SettingsHubPage() {
               <p className="ds-type-t4">
                 {activeAccount ? activeAccount.label : '연결된 계정이 없어요'}
               </p>
-              <p className="ds-type-caption1 ds-fg-secondary ds-mono">
-                {activeAccount?.alias
-                  ? `별칭 · ${activeAccount.alias}`
-                  : activeAccount
-                    ? `ID · ${activeAccount.id}`
-                    : '계정 전환에서 다른 거래소나 모드를 선택해 보세요.'}
+              <p className="ds-type-caption1 ds-fg-secondary">
+                {activeAccount ? (
+                  <span className="zr-kv-inline">
+                    <span className="ds-fg-tertiary">{activeAccount.alias ? '별칭' : 'ID'}</span>
+                    <span className="ds-mono">{activeAccount.alias ?? activeAccount.id}</span>
+                  </span>
+                ) : (
+                  '계정 전환에서 다른 거래소나 모드를 선택해 보세요.'
+                )}
               </p>
             </div>
           </Card>
@@ -152,7 +155,7 @@ export function SettingsHubPage() {
                   </span>
                 }
                 title="메신저 알림"
-                subtitle="Telegram · Slack 연동"
+                subtitle="Telegram, Slack 연동"
                 showChevron
                 onClick={() => navigate('/settings/notifications')}
               />

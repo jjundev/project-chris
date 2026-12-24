@@ -377,7 +377,7 @@ describe('InflectionPage component', () => {
     fireEvent.click(screen.getByRole('button', { name: '% 비교' }));
 
     expect(
-      screen.getByText('기준 시점(C₀) 대비 변동률 · 과거 데이터 불러오면 기준 재계산'),
+      screen.getByText('기준 시점(C₀) 대비 변동률 (과거 데이터 로드 시 재계산)'),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '파동' }));
@@ -520,7 +520,7 @@ describe('InflectionPage component', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('inf-mobile-filter-summary')).toHaveTextContent(
-        '15m · 파동 · 캔들+라인 · n=5',
+        '15m / 파동 / 캔들+라인 / n=5',
       );
     });
 

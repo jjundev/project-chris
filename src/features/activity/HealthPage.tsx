@@ -371,9 +371,10 @@ export function HealthPage() {
                           />
                           <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-0-5)' }}>
                             <p className="ds-type-body2" style={{ fontWeight: 600 }}>
-                              {formatSymbolDisplay(gap.symbol)} ·{' '}
+                              {formatSymbolDisplay(gap.symbol)} (
                               {getRecoveryDetailLabel(gap.reason) ??
                                 getReconciliationReasonLabel(gap.reason)}
+                              )
                             </p>
                             <p className="ds-type-caption2 ds-tabular-nums">
                               {formatKstTime(gap.from_time, 'full')} ~{' '}
@@ -418,7 +419,7 @@ export function HealthPage() {
                           </div>
                           <p className="ds-type-caption1 ds-fg-secondary ds-tabular-nums">
                             복구 체결 {run.recovered_fills}건
-                            {detailLabel ? ` · ${detailLabel}` : ''}
+                            {detailLabel ? ` (${detailLabel})` : ''}
                           </p>
                         </Card>
                       );

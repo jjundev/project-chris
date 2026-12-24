@@ -572,7 +572,8 @@ describe('Settings feature pages (S4-1 ~ S4-4)', () => {
 
       // Visited account shows real runtime summary from in-memory cache
       expect(screen.getByText('운용 중')).toBeInTheDocument();
-      expect(screen.getByText('활성 3종목 · 총 손익 +$219.44')).toBeInTheDocument();
+      expect(screen.getByText('활성 3종목')).toBeInTheDocument();
+      expect(screen.getByText('총 손익 +$219.44')).toBeInTheDocument();
 
       // Unvisited account shows honest prompt and NEVER fabricates "대기 중"
       expect(screen.getByText('선택해 현황 보기')).toBeInTheDocument();

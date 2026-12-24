@@ -275,7 +275,7 @@ export function SymbolStrategyPanel({
                 <div key={item.step} className="zr-martingale-row ds-tabular-nums">
                   <span className="ds-fg-secondary">{item.step}차 추가 진입</span>
                   <span style={{ fontWeight: 600 }}>
-                    {item.units.toFixed(2)} U · {formatUsdt(item.budgetUsdt, 2)}
+                    {item.units.toFixed(2)} U ({formatUsdt(item.budgetUsdt, 2)})
                   </span>
                 </div>
               ))}

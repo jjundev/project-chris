@@ -438,8 +438,9 @@ export function ActivityHubPage() {
                     {formatUsdt(fillsVolume, 0)}
                   </p>
                   <span className="act-kpi-sub ds-tabular-nums">
-                    누적 {pnlSummary.fill_count}건 · 최근 체결 100건 기준
+                    누적 {pnlSummary.fill_count}건
                   </span>
+                  <span className="act-kpi-sub">최근 체결 100건 기준</span>
                 </Card>
               </div>
 
@@ -533,8 +534,9 @@ export function ActivityHubPage() {
               <Card variant="elevated" padding="compact">
                 <div className="zr-row-between">
                   <h2 className="zr-section-title">전략별 최근 체결</h2>
-                  <span className="ds-type-caption2 ds-fg-tertiary ds-tabular-nums">
-                    체결 {strategyData.fills.length}건 · 포지션 {strategyData.positions.length}종목
+                  <span className="zr-meta-inline ds-type-caption2 ds-fg-tertiary ds-tabular-nums">
+                    <span>체결 {strategyData.fills.length}건</span>
+                    <span>포지션 {strategyData.positions.length}종목</span>
                   </span>
                 </div>
                 {strategyData.fills.length === 0 ? (
@@ -559,9 +561,10 @@ export function ActivityHubPage() {
                           </span>
                         }
                         subtitle={
-                          <span className="ds-tabular-nums">
-                            {formatPrice(fill.symbol, fill.price)} · 수량 {formatQty(fill.quantity)} ·{' '}
-                            {formatKstTime(fill.event_time)}
+                          <span className="zr-meta-inline ds-tabular-nums">
+                            <span>{formatPrice(fill.symbol, fill.price)}</span>
+                            <span>수량 {formatQty(fill.quantity)}</span>
+                            <span className="ds-fg-tertiary">{formatKstTime(fill.event_time)}</span>
                           </span>
                         }
                         right={

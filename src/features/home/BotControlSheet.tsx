@@ -329,7 +329,7 @@ export function BotControlSheet({
 
             <p className="ds-type-caption1 ds-fg-secondary ds-tabular-nums">
               {activeZoneSymbols.length > 0
-                ? `활성 ${activeZoneSymbols.length}종목 (${activeZoneSymbols.join(' · ')})`
+                ? `활성 ${activeZoneSymbols.length}종목 (${activeZoneSymbols.join(', ')})`
                 : '활성화된 존 리커버리 종목이 없어요.'}
             </p>
 
@@ -378,7 +378,9 @@ export function BotControlSheet({
                   </span>
                 </span>
                 <span className="ds-type-caption1 ds-fg-primary ds-tabular-nums" style={{ fontWeight: 600 }}>
-                  {nextClose.formattedKst} · {remainingCountdown}
+                  {isTrendPaused
+                    ? `${nextClose.formattedKst} (${remainingCountdown})`
+                    : remainingCountdown}
                 </span>
               </div>
 
@@ -390,8 +392,13 @@ export function BotControlSheet({
                     </span>
                     <span className="ds-fg-secondary ds-tabular-nums">
                       1회 {item.order_units ?? item.allocated_units}유닛
-                      {item.expected_units != null ? ` (예상 ${item.expected_units}U)` : ''}
-                      {item.adjusted ? ' · 최소 주문 보정' : ''}
+                      {item.expected_units != null && item.adjusted
+                        ? ` (예상 ${item.expected_units}U, 최소 주문 보정)`
+                        : item.expected_units != null
+                          ? ` (예상 ${item.expected_units}U)`
+                          : item.adjusted
+                            ? ' (최소 주문 보정)'
+                            : ''}
                     </span>
                   </div>
                 ))}

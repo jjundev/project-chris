@@ -231,13 +231,13 @@ export function getEmergencyStatusCopy(state: EmergencyCloseState): {
   }
   if (state.phase === 'pending' || state.pending) {
     return {
-      title: '봇 일시정지 · 전량 청산을 확인하고 있어요',
+      title: '봇 일시정지 후 전량 청산을 확인하고 있어요',
       description: state.detail ?? '체결 완료 여부를 실시간으로 확인하고 있어요.',
     };
   }
   if (state.phase === 'completed' || (state.engaged && state.completed_at)) {
     return {
-      title: '전량 청산 완료 · 봇 일시정지',
+      title: '전량 청산 완료, 봇 일시정지',
       description: state.detail ?? '보유 포지션이 청산되어 봇이 일시정지 상태예요.',
     };
   }

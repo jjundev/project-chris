@@ -334,6 +334,24 @@ button {
 }
 
 .zr-scope-pill-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1-5);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.zr-scope-pill-exchange {
+  flex-shrink: 0;
+}
+
+.zr-scope-pill-mode {
+  flex-shrink: 0;
+  color: var(--ds-color-fg-tertiary);
+  font-weight: var(--ds-font-weight-medium);
+}
+
+.zr-scope-pill-account {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -424,6 +442,20 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: var(--ds-space-3);
+}
+
+.zr-meta-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--ds-space-2);
+  row-gap: var(--ds-space-0-5);
+}
+
+.zr-kv-inline {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--ds-space-1-5);
 }
 
 .zr-scroll-x {

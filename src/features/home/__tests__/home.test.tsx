@@ -98,7 +98,8 @@ describe('Home feature (S1-1 & S1-2)', () => {
     expect(screen.getByText('BTC')).toBeInTheDocument();
     expect(screen.getByText('ETH')).toBeInTheDocument();
     expect(screen.getByText('SOL')).toBeInTheDocument();
-    expect(screen.getByText('L 0.02 · S 0.01')).toBeInTheDocument();
+    expect(screen.getByText('L 0.02')).toBeInTheDocument();
+    expect(screen.getByText('S 0.01')).toBeInTheDocument();
 
     // Admin primary action opens S1-2 BotControlSheet
     const botControlBtn = screen.getByRole('button', { name: '봇 제어' });
@@ -247,7 +248,7 @@ describe('Home feature (S1-1 & S1-2)', () => {
           c.path === '/api/accounts/acc-binance-demo-1/bot/emergency-close',
       ),
     ).toBe(true);
-    expect(screen.getAllByText('전량 청산 완료 · 봇 일시정지').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('전량 청산 완료, 봇 일시정지').length).toBeGreaterThanOrEqual(1);
   });
 
   it('posts emergency close to /bot/emergency-close when split_strategies=false (Bybit demo)', async () => {

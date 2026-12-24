@@ -77,7 +77,7 @@ export function LoginGate({ targetRole }: LoginGateProps) {
             </Badge>
             {!mockMode && (
               <Badge tone={liveConfig.writesEnabled ? 'brand' : 'warning'} size="md">
-                {liveConfig.writesEnabled ? '실서버' : '실서버 · 조회전용'}
+                {liveConfig.writesEnabled ? '실서버' : '실서버 (조회전용)'}
               </Badge>
             )}
           </div>

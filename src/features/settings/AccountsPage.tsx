@@ -270,15 +270,18 @@ export function AccountsPage() {
 
                       <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-1)' }}>
                         <p className="ds-type-t4">{acc.label}</p>
-                        <p className="ds-type-caption1 ds-fg-secondary ds-mono">
-                          {acc.alias ? `별칭 · ${acc.alias}` : `ID · ${acc.id}`}
+                        <p className="ds-type-caption1 ds-fg-secondary">
+                          <span className="zr-kv-inline">
+                            <span className="ds-fg-tertiary">{acc.alias ? '별칭' : 'ID'}</span>
+                            <span className="ds-mono">{acc.alias ?? acc.id}</span>
+                          </span>
                         </p>
                         {runtime ? (
-                          <p className="ds-type-caption1 ds-fg-tertiary ds-tabular-nums">
-                            활성 {runtime.active_symbol_count}종목
-                            {runtime.total_net_pnl !== null
-                              ? ` · 총 손익 ${formatSignedUsdt(runtime.total_net_pnl)}`
-                              : ''}
+                          <p className="zr-meta-inline ds-type-caption1 ds-fg-tertiary ds-tabular-nums">
+                            <span>활성 {runtime.active_symbol_count}종목</span>
+                            {runtime.total_net_pnl !== null && (
+                              <span>총 손익 {formatSignedUsdt(runtime.total_net_pnl)}</span>
+                            )}
                           </p>
                         ) : (
                           <p className="ds-type-caption1 ds-fg-tertiary">선택해 현황 보기</p>

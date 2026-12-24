@@ -1594,14 +1594,14 @@ export function SymbolDetailPage() {
           <div className="zr-symbol-position-pills">
             {pairPosition.long && (
               <Badge tone="success" size="md" className="ds-tabular-nums">
-                롱 {formatPrice(symbol, pairPosition.long.entry_price)} ·{' '}
+                롱 {formatPrice(symbol, pairPosition.long.entry_price)} /{' '}
                 {formatQty(pairPosition.long.quantity, 4)}
                 {longPnl ? ` (${formatSignedUsdt(longPnl)})` : ''}
               </Badge>
             )}
             {pairPosition.short && (
               <Badge tone="danger" size="md" className="ds-tabular-nums">
-                숏 {formatPrice(symbol, pairPosition.short.entry_price)} ·{' '}
+                숏 {formatPrice(symbol, pairPosition.short.entry_price)} /{' '}
                 {formatQty(pairPosition.short.quantity, 4)}
                 {shortPnl ? ` (${formatSignedUsdt(shortPnl)})` : ''}
               </Badge>
@@ -1700,8 +1700,8 @@ export function SymbolDetailPage() {
                 </p>
                 {candles.length > 0 && (
                   <p className="ds-type-caption1 ds-fg-tertiary ds-tabular-nums">
-                    최근 {candles.length}봉 로드 완료 · 종가{' '}
-                    {formatPrice(symbol, candles[candles.length - 1].close)}
+                    최근 {candles.length}봉 로드 완료 (종가{' '}
+                    {formatPrice(symbol, candles[candles.length - 1].close)})
                   </p>
                 )}
               </div>
