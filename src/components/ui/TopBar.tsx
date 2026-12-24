@@ -61,7 +61,11 @@ export function TopBar({
             variant === 'root' ? 'ds-type-t2' : 'ds-type-t4'
           }`}
         >
-          {title}
+          {typeof title === 'string' || typeof title === 'number' ? (
+            <span className="ds-topbar-title-text">{title}</span>
+          ) : (
+            title
+          )}
         </h1>
       </div>
       {right && <div className="ds-topbar-right">{right}</div>}

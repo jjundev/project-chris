@@ -197,7 +197,7 @@ button {
   position: sticky;
   top: 0;
   z-index: 30;
-  min-height: var(--ds-component-top-bar-height);
+  height: var(--ds-component-top-bar-height);
   background-color: var(--ds-color-bg-canvas);
   border-bottom: 1px solid var(--ds-color-border-subtle);
 }
@@ -210,8 +210,8 @@ button {
   width: 100%;
   max-width: var(--ds-layout-max-wide-width);
   margin: 0 auto;
-  min-height: var(--ds-component-top-bar-height);
-  padding: var(--ds-space-2) var(--ds-layout-page-gutter-mobile);
+  height: 100%;
+  padding: 0 var(--ds-layout-page-gutter-mobile);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -373,7 +373,7 @@ button {
   }
 
   .zr-shell-header-inner {
-    padding: var(--ds-space-2) var(--ds-layout-page-gutter-desktop);
+    padding: 0 var(--ds-layout-page-gutter-desktop);
   }
 
   .zr-shell-nav-desktop {

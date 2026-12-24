@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import {
   BotPausedIcon,
   BotRunningIcon,
@@ -12,6 +13,7 @@ import {
   SkeletonListRows,
   SkeletonStatus,
   SymbolBadge,
+  TopBar,
   TrendFollowingIcon,
   ZoneRecoveryIcon,
 } from '@/components/ui';
@@ -231,5 +233,38 @@ describe('SymbolBadge & ticker normalization', () => {
     rerender(<SymbolBadge symbol="BTCUSDT" />);
     expect(container.querySelector('svg.ds-symbol-badge-svg')).toBeInTheDocument();
     expect(container.querySelector('.ds-symbol-badge')).toHaveAttribute('data-ticker', 'BTC');
+  });
+});
+
+describe('TopBar component', () => {
+  it('wraps primitive titles in .ds-topbar-title-text and renders JSX titles directly for flex alignment', () => {
+    const { container, rerender } = render(
+      <MemoryRouter>
+        <TopBar title="시스템 건전성·원장 대조" />
+      </MemoryRouter>,
+    );
+
+    const textSpan = container.querySelector('h1.ds-topbar-title > .ds-topbar-title-text');
+    expect(textSpan).toBeInTheDocument();
+    expect(textSpan).toHaveTextContent('시스템 건전성·원장 대조');
+
+    rerender(
+      <MemoryRouter>
+        <TopBar
+          title={
+            <span className="zr-symbol-topbar-title">
+              <SymbolBadge symbol="ETHUSDT" size="sm" />
+              <span className="zr-symbol-topbar-meta">
+                <span className="zr-symbol-topbar-name">ETH/USDT</span>
+              </span>
+            </span>
+          }
+        />
+      </MemoryRouter>,
+    );
+
+    expect(container.querySelector('.ds-topbar-title-text')).toBeNull();
+    expect(container.querySelector('h1.ds-topbar-title > .zr-symbol-topbar-title')).toBeInTheDocument();
+    expect(screen.getByText('ETH/USDT')).toHaveClass('zr-symbol-topbar-name');
   });
 });

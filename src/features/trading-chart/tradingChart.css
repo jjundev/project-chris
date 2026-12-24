@@ -20,22 +20,38 @@
   }
 
   .zr-symbol-page--price-sticky .ds-topbar {
-    padding: var(--ds-space-1) 0;
     border-bottom-color: var(--ds-color-border-subtle);
   }
 }
 
 .zr-symbol-topbar-title {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: var(--ds-space-2);
   min-width: 0;
+  max-width: 100%;
 }
 
 .zr-symbol-topbar-meta {
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  gap: 1px;
   min-width: 0;
+}
+
+.zr-symbol-topbar-name {
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zr-symbol-topbar-price {
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .zr-symbol-price-strip {

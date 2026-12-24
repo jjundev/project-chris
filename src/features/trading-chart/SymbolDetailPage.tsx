@@ -1049,10 +1049,10 @@ export function SymbolDetailPage() {
           <span className="zr-symbol-topbar-title">
             <SymbolBadge symbol={symbol} size="sm" />
             <span className="zr-symbol-topbar-meta">
-              <span>{formatSymbolDisplay(symbol)}</span>
+              <span className="zr-symbol-topbar-name">{formatSymbolDisplay(symbol)}</span>
               {showTopBarPrice && currentPriceStr && (
                 <span
-                  className="ds-type-caption2 ds-fg-secondary ds-tabular-nums"
+                  className="zr-symbol-topbar-price ds-type-caption2 ds-fg-secondary ds-tabular-nums"
                   data-testid="topbar-sticky-price"
                 >
                   {formatPrice(symbol, currentPriceStr)} USDT
