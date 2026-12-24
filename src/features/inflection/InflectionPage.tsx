@@ -93,6 +93,10 @@ const MAX_SELECTED_SYMBOLS = 6;
 const MAX_BARS = 3000;
 const INITIAL_LIMIT = 500;
 const BACKFILL_LIMIT = 500;
+const INITIAL_VISIBLE_BARS = 80;
+const CHART_RIGHT_OFFSET_BARS = 6;
+const MIN_BACKFILL_BARS = 20;
+const MIN_HEALTHY_VISIBLE_BARS = 5;
 const TICKER_THROTTLE_MS = 250;
 
 const INTERVAL_OPTIONS: InflectionInterval[] = ['5m', '15m', '1h', '4h', '1d'];
@@ -439,7 +443,10 @@ export function InflectionPage() {
   const managedSeriesRef = useRef<Map<string, ManagedSeries>>(new Map());
   const fetchSeqRef = useRef(0);
   const backfillInFlightRef = useRef(false);
+  const isInitialLoadingRef = useRef(false);
+  const needsInitialViewportRef = useRef(true);
   const pendingVisibleRangeRef = useRef<Range<Time> | null>(null);
+  const prevSelectionKeyRef = useRef(`${primarySymbol}|${selectedSymbols.join(',')}`);
   const candlesBySymbolRef = useRef<Record<string, CandleBar[]>>({});
   candlesBySymbolRef.current = candlesBySymbol;
 
@@ -500,6 +507,9 @@ export function InflectionPage() {
       if (symbolsToFetch.length === 0) return;
       const seq = ++fetchSeqRef.current;
       if (replaceAll) {
+        isInitialLoadingRef.current = true;
+        needsInitialViewportRef.current = true;
+        pendingVisibleRangeRef.current = null;
         setIsInitialLoading(true);
         setLoadError(null);
       }
@@ -541,6 +551,7 @@ export function InflectionPage() {
       });
 
       if (replaceAll) {
+        isInitialLoadingRef.current = false;
         setIsInitialLoading(false);
       }
     },
@@ -607,10 +618,12 @@ export function InflectionPage() {
         },
         {
           onData: (env) => {
+            if (isInitialLoadingRef.current) return;
             if (!env.data || typeof env.data.time !== 'number') return;
             const incoming = normalizeIncomingCandle(env.data);
             setCandlesBySymbol((prev) => {
-              const existing = prev[sym] ?? [];
+              const existing = prev[sym];
+              if (!existing || existing.length === 0) return prev;
               const merged = mergeCandlesAscending(existing, [incoming], MAX_BARS);
               return { ...prev, [sym]: merged };
             });
@@ -691,11 +704,11 @@ export function InflectionPage() {
 
   // Manual & auto historical backfill (500 bars per symbol, capped at 3,000)
   const handleBackfill = useCallback(async () => {
-    if (backfillInFlightRef.current) return;
+    if (backfillInFlightRef.current || isInitialLoadingRef.current) return;
 
     const eligible = selectedSymbols.filter((sym) => {
       const bars = candlesBySymbolRef.current[sym];
-      return bars && bars.length > 0 && bars.length < MAX_BARS;
+      return bars && bars.length >= MIN_BACKFILL_BARS && bars.length < MAX_BARS;
     });
 
     if (eligible.length === 0) return;
@@ -706,7 +719,9 @@ export function InflectionPage() {
     // Capture current visible range before data merge to prevent chart jump
     if (chartRef.current) {
       try {
-        pendingVisibleRangeRef.current = chartRef.current.timeScale().getVisibleRange();
+        const range = chartRef.current.timeScale().getVisibleRange();
+        pendingVisibleRangeRef.current =
+          range && Number(range.from) < Number(range.to) ? range : null;
       } catch {
         pendingVisibleRangeRef.current = null;
       }
@@ -861,7 +876,7 @@ export function InflectionPage() {
           timeVisible: true,
           secondsVisible: false,
           borderColor: toRgba(chartPalette.borderDefault, 1),
-          rightOffset: 6,
+          rightOffset: CHART_RIGHT_OFFSET_BARS,
         },
         crosshair: {
           vertLine: { color: toRgba(chartPalette.borderDefault, 0.9) },
@@ -895,7 +910,12 @@ export function InflectionPage() {
     };
 
     const onVisibleLogicalRangeChange = (range: LogicalRange | null) => {
-      if (range && range.from < 20) {
+      if (
+        range &&
+        range.from < MIN_BACKFILL_BARS &&
+        !isInitialLoadingRef.current &&
+        !needsInitialViewportRef.current
+      ) {
         void handleBackfillRef.current();
       }
       if (rafId === null) {
@@ -1156,13 +1176,45 @@ export function InflectionPage() {
       }
     }
 
-    if (pendingVisibleRangeRef.current) {
+    const primaryBars = candlesBySymbol[primarySymbol] ?? [];
+    const currentSelectionKey = `${primarySymbol}|${selectedSymbolsKey}`;
+    const selectionChanged = prevSelectionKeyRef.current !== currentSelectionKey;
+    prevSelectionKeyRef.current = currentSelectionKey;
+
+    const applyInitialWindow = (barCount: number) => {
+      try {
+        chart.timeScale().setVisibleLogicalRange({
+          from: Math.max(0, barCount - INITIAL_VISIBLE_BARS),
+          to: barCount - 1 + CHART_RIGHT_OFFSET_BARS,
+        });
+      } catch {
+        // ignore if logical range cannot be applied
+      }
+    };
+
+    if (pendingVisibleRangeRef.current && !needsInitialViewportRef.current) {
       const saved = pendingVisibleRangeRef.current;
       pendingVisibleRangeRef.current = null;
       try {
         chart.timeScale().setVisibleRange(saved);
       } catch {
         // ignore if range no longer applies
+      }
+    } else if (needsInitialViewportRef.current && primaryBars.length >= 2) {
+      applyInitialWindow(primaryBars.length);
+      needsInitialViewportRef.current = false;
+    } else if (
+      selectionChanged &&
+      !needsInitialViewportRef.current &&
+      primaryBars.length >= MIN_BACKFILL_BARS
+    ) {
+      try {
+        const logical = chart.timeScale().getVisibleLogicalRange?.();
+        if (logical && logical.to - logical.from < MIN_HEALTHY_VISIBLE_BARS) {
+          applyInitialWindow(primaryBars.length);
+        }
+      } catch {
+        // ignore if logical range query is unsupported
       }
     }
   }, [

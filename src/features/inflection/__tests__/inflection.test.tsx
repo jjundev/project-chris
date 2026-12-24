@@ -9,10 +9,20 @@ import { ScopeProvider } from '@/core/scope/ScopeContext';
 
 const inflectionChartBridge: {
   clickListener: ((param: { time?: number; point?: { x: number; y: number } }) => void) | null;
+  visibleLogicalRangeListener: ((range: { from: number; to: number } | null) => void) | null;
   lastCandles: Array<{ time: number }>;
+  setVisibleLogicalRangeCalls: Array<{ from: number; to: number }>;
+  setVisibleRangeCalls: Array<{ from: unknown; to: unknown }>;
+  visibleRangeToReturn: { from: number; to: number } | null;
+  visibleLogicalRangeToReturn: { from: number; to: number } | null;
 } = {
   clickListener: null,
+  visibleLogicalRangeListener: null,
   lastCandles: [],
+  setVisibleLogicalRangeCalls: [],
+  setVisibleRangeCalls: [],
+  visibleRangeToReturn: { from: 1_700_000_000, to: 1_700_000_900 },
+  visibleLogicalRangeToReturn: { from: 420, to: 505 },
 };
 
 vi.mock('lightweight-charts', async (importOriginal) => {
@@ -37,11 +47,24 @@ vi.mock('lightweight-charts', async (importOriginal) => {
         applyOptions: vi.fn(),
         priceScale: vi.fn(() => ({ applyOptions: vi.fn() })),
         timeScale: vi.fn(() => ({
-          subscribeVisibleLogicalRangeChange: vi.fn(),
-          unsubscribeVisibleLogicalRangeChange: vi.fn(),
+          subscribeVisibleLogicalRangeChange: vi.fn(
+            (cb: typeof inflectionChartBridge.visibleLogicalRangeListener) => {
+              inflectionChartBridge.visibleLogicalRangeListener = cb;
+            },
+          ),
+          unsubscribeVisibleLogicalRangeChange: vi.fn(() => {
+            inflectionChartBridge.visibleLogicalRangeListener = null;
+          }),
           timeToCoordinate: vi.fn(() => 180),
           fitContent: vi.fn(),
-          setVisibleLogicalRange: vi.fn(),
+          getVisibleRange: vi.fn(() => inflectionChartBridge.visibleRangeToReturn),
+          setVisibleRange: vi.fn((range: { from: unknown; to: unknown }) => {
+            inflectionChartBridge.setVisibleRangeCalls.push(range);
+          }),
+          getVisibleLogicalRange: vi.fn(() => inflectionChartBridge.visibleLogicalRangeToReturn),
+          setVisibleLogicalRange: vi.fn((range: { from: number; to: number }) => {
+            inflectionChartBridge.setVisibleLogicalRangeCalls.push(range);
+          }),
         })),
         subscribeClick: vi.fn((cb: typeof inflectionChartBridge.clickListener) => {
           inflectionChartBridge.clickListener = cb;
@@ -598,6 +621,64 @@ describe('InflectionPage component', () => {
       });
 
       expect(screen.queryByTestId('inflection-chart-helper-bubble')).not.toBeInTheDocument();
+    } finally {
+      Object.defineProperty(navigator, 'userAgent', {
+        configurable: true,
+        value: origUserAgent,
+      });
+      window.ResizeObserver = origResizeObserver;
+      HTMLCanvasElement.prototype.getContext = origGetContext;
+    }
+  });
+
+  it('frames initial 500-bar load to recent 80 bars + 6 right offset and resets on interval switch', async () => {
+    const origResizeObserver = window.ResizeObserver;
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    const origUserAgent = navigator.userAgent;
+    inflectionChartBridge.visibleLogicalRangeListener = null;
+    inflectionChartBridge.lastCandles = [];
+    inflectionChartBridge.setVisibleLogicalRangeCalls = [];
+    inflectionChartBridge.setVisibleRangeCalls = [];
+
+    Object.defineProperty(navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 Chrome/120.0.0.0',
+    });
+    window.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({})) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+
+    try {
+      renderInflectionPage('/inflection');
+
+      // Initial 500 bars loaded -> framed to recent 80 bars (from=420, to=505)
+      await waitFor(() => {
+        expect(inflectionChartBridge.setVisibleLogicalRangeCalls.length).toBeGreaterThanOrEqual(1);
+      });
+      expect(inflectionChartBridge.setVisibleLogicalRangeCalls[0]).toEqual({
+        from: 420,
+        to: 505,
+      });
+      // Initial entry must never lock onto a tiny pendingVisibleRange via setVisibleRange
+      expect(inflectionChartBridge.setVisibleRangeCalls).toHaveLength(0);
+
+      // Switching timeframe resets initial viewport again
+      const callsBeforeSwitch = inflectionChartBridge.setVisibleLogicalRangeCalls.length;
+      fireEvent.click(screen.getByRole('button', { name: '1h', hidden: true }));
+
+      await waitFor(() => {
+        expect(inflectionChartBridge.setVisibleLogicalRangeCalls.length).toBeGreaterThan(
+          callsBeforeSwitch,
+        );
+      });
+      const latestCall =
+        inflectionChartBridge.setVisibleLogicalRangeCalls[
+          inflectionChartBridge.setVisibleLogicalRangeCalls.length - 1
+        ];
+      expect(latestCall).toEqual({ from: 420, to: 505 });
     } finally {
       Object.defineProperty(navigator, 'userAgent', {
         configurable: true,
