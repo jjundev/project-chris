@@ -611,7 +611,7 @@ function buildSettingsGuideSteps(isAdmin: boolean): TutorialStep[] {
       badge: '헬퍼 모드 다시 보기',
       title: '핵심 4탭 투어와 모든 심화 가이드를 다시 열어요',
       description:
-        '"핵심 투어 다시 시작"으로 전체 4탭 투어를 처음부터 다시 보거나, 아래 칩에서 원하는 심화 화면 가이드를 골라 바로 실행할 수 있어요.',
+        '"핵심 투어 다시 시작"으로 전체 4탭 투어를 처음부터 다시 보거나, "화면별 심화 가이드 다시 보기"를 펼쳐 원하는 화면 가이드를 바로 실행할 수 있어요.',
       fingerPlacement: 'bottom-right',
       primaryCtaLabel: '가이드 완료',
     },

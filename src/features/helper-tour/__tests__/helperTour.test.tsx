@@ -214,6 +214,7 @@ describe('Helper Mode (Game Tutorial) integration', () => {
       expect(screen.getByText('헬퍼 모드 (앱 튜토리얼)')).toBeInTheDocument();
     });
 
+    fireEvent.click(screen.getByRole('button', { name: /화면별 심화 가이드 다시 보기/ }));
     fireEvent.click(screen.getByRole('button', { name: '변곡점 비교' }));
 
     await waitFor(() => {
@@ -355,6 +356,16 @@ describe('Helper Mode (Game Tutorial) integration', () => {
     const helperCard = container.querySelector('[data-tour-id="settings-helper-card"]') as HTMLElement;
     expect(helperCard).toBeTruthy();
 
+    // Deep chapter list is collapsed by default; expand it via accordion trigger
+    const deepAccordion = within(helperCard).getByRole('button', {
+      name: /화면별 심화 가이드 다시 보기/,
+    });
+    expect(deepAccordion).toHaveAttribute('aria-expanded', 'false');
+    expect(within(helperCard).queryByRole('button', { name: /성과 애널리틱스/ })).not.toBeInTheDocument();
+
+    fireEvent.click(deepAccordion);
+    expect(deepAccordion).toHaveAttribute('aria-expanded', 'true');
+
     // Accessible deep chapters visible inside helper card
     expect(within(helperCard).getByRole('button', { name: /성과 애널리틱스/ })).toBeInTheDocument();
     expect(within(helperCard).getByRole('button', { name: /원장 대조/ })).toBeInTheDocument();
@@ -480,6 +491,9 @@ describe('Helper Mode (Game Tutorial) integration', () => {
     });
 
     const helperCard = container.querySelector('[data-tour-id="settings-helper-card"]') as HTMLElement;
+    fireEvent.click(
+      within(helperCard).getByRole('button', { name: /화면별 심화 가이드 다시 보기/ }),
+    );
     expect(within(helperCard).getByRole('button', { name: /종목 차트/ })).toBeInTheDocument();
     expect(within(helperCard).getByRole('button', { name: /종목 전략/ })).toBeInTheDocument();
     expect(within(helperCard).getByRole('button', { name: /호가창/ })).toBeInTheDocument();

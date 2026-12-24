@@ -117,7 +117,22 @@ describe('Settings feature pages (S4-1 ~ S4-4)', () => {
       expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
       expect(screen.getByRole('button', { name: '다크' })).toHaveAttribute('aria-pressed', 'true');
 
-      // Theme switcher updates documentElement data-theme
+      // Theme switcher sits inside the unified 화면·반응 설정 card and updates documentElement data-theme
+      const prefsCard = document.querySelector('[data-tour-id="settings-prefs-card"]') as HTMLElement;
+      expect(prefsCard).toBeTruthy();
+      expect(prefsCard.contains(screen.getByRole('group', { name: '화면 테마 선택' }))).toBe(true);
+
+      // Mobile-first DOM card order: scope → menu → prefs → helper → session
+      const gridCards = Array.from(
+        document.querySelectorAll('.zr-settings-desktop-grid > *'),
+      ).map((el) => el.className);
+      expect(gridCards).toHaveLength(5);
+      expect(gridCards[0]).toContain('zr-settings-card--scope');
+      expect(gridCards[1]).toContain('zr-settings-card--menu');
+      expect(gridCards[2]).toContain('zr-settings-card--prefs');
+      expect(gridCards[3]).toContain('zr-settings-card--helper');
+      expect(gridCards[4]).toContain('zr-settings-card--session');
+
       fireEvent.click(screen.getByRole('button', { name: '라이트' }));
       expect(document.documentElement.getAttribute('data-theme')).toBe('light');
       expect(window.localStorage.getItem('zr_theme_mode')).toBe('light');
