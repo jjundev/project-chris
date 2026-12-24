@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom';
+import {
+  resolveRouteTransition,
+  type RouteTransitionKind,
+} from '@/app/routeTransition';
 import {
   Activity,
   ChevronDown,
@@ -32,10 +36,29 @@ const ROOT_TAB_PATHS = new Set<string>(ROOT_TABS.map((t) => t.to));
 
 export function AppShell() {
   const location = useLocation();
+  const navigationType = useNavigationType();
   const { isAdmin, isGuest, isLocal, logout } = useAuth();
   const { exchange, mode, activeAccount, openScopeSheet } = useScope();
   const kstClock = useKstClock();
   const [schemaWarning, setSchemaWarning] = useState<LiveSchemaWarningDetail | null>(null);
+  const [routeTransition, setRouteTransition] = useState<{
+    pathname: string;
+    kind: RouteTransitionKind;
+  }>(() => ({
+    pathname: location.pathname,
+    kind: 'fade',
+  }));
+
+  if (routeTransition.pathname !== location.pathname) {
+    setRouteTransition({
+      pathname: location.pathname,
+      kind: resolveRouteTransition(
+        routeTransition.pathname,
+        location.pathname,
+        navigationType,
+      ),
+    });
+  }
 
   const isRootTab = ROOT_TAB_PATHS.has(location.pathname);
   const isLive = mode === 'live';
@@ -166,7 +189,11 @@ export function AppShell() {
             </Card>
           </div>
         )}
-        <div key={location.pathname} className="zr-route-stage">
+        <div
+          key={location.pathname}
+          className={`zr-route-stage zr-route-stage--${routeTransition.kind}`}
+          data-route-transition={routeTransition.kind}
+        >
           <Outlet />
         </div>
       </main>

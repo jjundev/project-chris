@@ -455,19 +455,139 @@ button {
   margin-top: auto;
 }
 
-/* Route transition stage (GPU-only fade + 6px rise) */
+/* Route transition stage (GPU-only directional enter animations) */
 .zr-route-stage {
-  animation: zr-route-enter 160ms var(--ds-motion-ease-decelerate);
+  --zr-route-shift-push: 24px;
+  --zr-route-shift-tab: 14px;
+  --zr-route-shift-modal: 18px;
+  --zr-route-shift-rise: 8px;
+  animation: zr-route-fade 160ms var(--ds-motion-ease-decelerate);
 }
 
-@keyframes zr-route-enter {
+.zr-route-stage--fade {
+  animation: zr-route-fade 160ms var(--ds-motion-ease-decelerate);
+}
+
+.zr-route-stage--tab-left {
+  animation: zr-route-tab-left 160ms var(--ds-motion-ease-decelerate);
+}
+
+.zr-route-stage--tab-right {
+  animation: zr-route-tab-right 160ms var(--ds-motion-ease-decelerate);
+}
+
+.zr-route-stage--push {
+  animation: zr-route-push 180ms var(--ds-motion-ease-decelerate);
+}
+
+.zr-route-stage--pop {
+  animation: zr-route-pop 180ms var(--ds-motion-ease-decelerate);
+}
+
+.zr-route-stage--modal-up {
+  animation: zr-route-modal-up 200ms var(--ds-motion-ease-decelerate);
+}
+
+.zr-route-stage--modal-dismiss {
+  animation: zr-route-modal-dismiss 160ms var(--ds-motion-ease-decelerate);
+}
+
+.zr-route-stage--rise {
+  animation: zr-route-rise 160ms var(--ds-motion-ease-decelerate);
+}
+
+@media (min-width: 768px) {
+  .zr-route-stage {
+    --zr-route-shift-push: 12px;
+    --zr-route-shift-tab: 8px;
+    --zr-route-shift-modal: 12px;
+    --zr-route-shift-rise: 6px;
+  }
+}
+
+@keyframes zr-route-fade {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+  }
+}
+
+@keyframes zr-route-tab-left {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--zr-route-shift-tab), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes zr-route-tab-right {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(var(--zr-route-shift-tab) * -1), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes zr-route-push {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--zr-route-shift-push), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes zr-route-pop {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(var(--zr-route-shift-push) * -1), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes zr-route-modal-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--zr-route-shift-modal), 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes zr-route-modal-dismiss {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes zr-route-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--zr-route-shift-rise), 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 

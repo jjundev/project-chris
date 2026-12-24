@@ -240,4 +240,77 @@ describe('Phase 3 full routed app integration', () => {
       );
     });
   });
+
+  it('applies directional route transition classes across tab switch, drill-down, back, and wizard', async () => {
+    setMockSession({
+      role: 'admin',
+      username: 'admin',
+      local: false,
+      csrf: 'admin-csrf',
+    });
+
+    const { container } = renderRoutedApp(['/home']);
+    const getTransition = () =>
+      container.querySelector('.zr-route-stage')?.getAttribute('data-route-transition');
+
+    await waitFor(() => {
+      expect(screen.getByText('실현 순손익')).toBeInTheDocument();
+    });
+    expect(getTransition()).toBe('fade');
+
+    const desktopNav = screen.getByRole('navigation', { name: '주요 메뉴' });
+
+    // Root tab left -> right (/home -> /markets)
+    fireEvent.click(within(desktopNav).getByRole('link', { name: '종목' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: '종목' })).toBeInTheDocument();
+    });
+    expect(getTransition()).toBe('tab-left');
+
+    // Drill-down (/markets -> /inflection)
+    fireEvent.click(screen.getByRole('button', { name: /변곡점 비교/ }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: '변곡점 비교' })).toBeInTheDocument();
+    });
+    expect(getTransition()).toBe('push');
+
+    // Back via TopBar backTo (/inflection -> /markets)
+    fireEvent.click(screen.getByRole('button', { name: '이전 화면으로 이동' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: '종목' })).toBeInTheDocument();
+    });
+    expect(getTransition()).toBe('pop');
+
+    // Root tab right -> left (/markets -> /home)
+    fireEvent.click(within(desktopNav).getByRole('link', { name: '홈' }));
+    await waitFor(() => {
+      expect(screen.getByText('실현 순손익')).toBeInTheDocument();
+    });
+    expect(getTransition()).toBe('tab-right');
+
+    // Navigate to Settings -> Accounts -> New Wizard (modal-up) -> Back (modal-dismiss)
+    fireEvent.click(within(desktopNav).getByRole('link', { name: '관리' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: '관리' })).toBeInTheDocument();
+    });
+    expect(getTransition()).toBe('tab-left');
+
+    fireEvent.click(screen.getByText('거래소 계정 관리'));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: '거래소 계정 관리' })).toBeInTheDocument();
+    });
+    expect(getTransition()).toBe('push');
+
+    fireEvent.click(screen.getByRole('button', { name: /새 계정 추가|계정 추가/ }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: '새 거래소 계정 연결' })).toBeInTheDocument();
+    });
+    expect(getTransition()).toBe('modal-up');
+
+    fireEvent.click(screen.getByRole('button', { name: '이전 화면으로 이동' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: '거래소 계정 관리' })).toBeInTheDocument();
+    });
+    expect(getTransition()).toBe('modal-dismiss');
+  });
 });
