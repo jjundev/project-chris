@@ -139,7 +139,7 @@ describe('Subagent D — Activity, Analytics, Ledgers, Health & Logs', () => {
     expect(screen.getByText('+2')).toBeInTheDocument();
 
     // Balance snapshot summary visible when available_usd present
-    expect(screen.getByText('100,141.00 USD')).toBeInTheDocument();
+    expect(screen.getByText('$100,141.00')).toBeInTheDocument();
   });
 
   // Bug #2 regression test
@@ -161,7 +161,7 @@ describe('Subagent D — Activity, Analytics, Ledgers, Health & Logs', () => {
 
     await waitFor(() => {
       expect(positionHistoryFetchCount).toBe(1);
-      expect(screen.getByText('+30.40 USDT')).toBeInTheDocument();
+      expect(screen.getByText('+$30.40')).toBeInTheDocument();
     });
 
     const refreshBtn = screen.getByRole('button', { name: '새로고침' });
@@ -180,8 +180,8 @@ describe('Subagent D — Activity, Analytics, Ledgers, Health & Logs', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText('BTC/USDT')).toBeInTheDocument();
-      expect(screen.getByText('ETH/USDT')).toBeInTheDocument();
+      expect(screen.getByText('BTC')).toBeInTheDocument();
+      expect(screen.getByText('ETH')).toBeInTheDocument();
     });
 
     // cyc-101 has state: 'completed' -> 완료, cyc-102 has state: null -> 미확인 (UNKNOWN)
@@ -290,7 +290,7 @@ describe('Subagent D — Activity, Analytics, Ledgers, Health & Logs', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText('+219.44 USDT')).toBeInTheDocument();
+      expect(screen.getByText('+$219.44')).toBeInTheDocument();
     });
 
     // 4 attribution tabs present
@@ -336,7 +336,7 @@ describe('Subagent D — Activity, Analytics, Ledgers, Health & Logs', () => {
       expect(window.localStorage.getItem(STORAGE_KEYS.basePrincipal('acc-binance-demo-1'))).toBe(
         '2000',
       );
-      expect(screen.getByText('2,000.00 USDT')).toBeInTheDocument();
+      expect(screen.getByText('$2,000.00')).toBeInTheDocument();
     });
   });
 
@@ -420,9 +420,9 @@ describe('Subagent D — Activity, Analytics, Ledgers, Health & Logs', () => {
       expect(screen.getByText('실현 손익')).toBeInTheDocument();
     });
 
-    expect(screen.getAllByText('-0.766400 USDT').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('+0.245100 USDT').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('+14.600000 USDT')).toBeInTheDocument();
+    expect(screen.getAllByText('-$0.766400').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('+$0.245100').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('+$14.600000')).toBeInTheDocument();
   });
 
   // AnalyticsPage & LogsPage smoke tests
@@ -434,9 +434,9 @@ describe('Subagent D — Activity, Analytics, Ledgers, Health & Logs', () => {
 
     await waitFor(() => {
       expect(screen.getByText('최근 체결 100건 기준')).toBeInTheDocument();
-      expect(screen.getByText('BTC/USDT')).toBeInTheDocument();
-      expect(screen.getByText('ETH/USDT')).toBeInTheDocument();
-      expect(screen.getByText('SOL/USDT')).toBeInTheDocument();
+      expect(screen.getByText('BTC')).toBeInTheDocument();
+      expect(screen.getByText('ETH')).toBeInTheDocument();
+      expect(screen.getByText('SOL')).toBeInTheDocument();
     });
   });
 
@@ -524,7 +524,7 @@ describe('Subagent D — Activity, Analytics, Ledgers, Health & Logs', () => {
 
     await waitFor(() => {
       expect(screen.getByText('평균 체결가 (2건)')).toBeInTheDocument();
-      expect(screen.getByText('48,831.90')).toBeInTheDocument();
+      expect(screen.getByText('$48,831.90')).toBeInTheDocument();
       expect(screen.getByText('재진입')).toBeInTheDocument();
       expect(screen.getByText('zrp-open-2')).toBeInTheDocument();
     });

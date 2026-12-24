@@ -296,7 +296,7 @@ describe('OrderbookView & SymbolDetailPage (S2-2, S2-2b, S2-3)', () => {
 
     // Wait for binance demo dashboard (split_strategies: true) to load
     await waitFor(() => {
-      expect(screen.getByText(/롱 95,800/)).toBeInTheDocument();
+      expect(screen.getByText(/롱 \$95,800/)).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole('button', { name: '전략 요약' }));
@@ -321,7 +321,7 @@ describe('OrderbookView & SymbolDetailPage (S2-2, S2-2b, S2-3)', () => {
     renderSymbolDetail('/markets/BTCUSDT');
 
     await waitFor(() => {
-      expect(screen.getByText(/롱 95,800/)).toBeInTheDocument();
+      expect(screen.getByText(/롱 \$95,800/)).toBeInTheDocument();
     });
 
     // Favorite toggle hidden for Guest

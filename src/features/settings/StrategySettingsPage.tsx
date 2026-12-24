@@ -500,14 +500,14 @@ export function StrategySettingsPage() {
               <div className="zr-row-between">
                 <h2 className="zr-section-title">운용 자본 및 유닛</h2>
                 <span className="ds-type-caption1 ds-fg-secondary ds-tabular-nums">
-                  가용 {formatUsdt(availableBalance)} USDT
+                  가용 {formatUsdt(availableBalance)}
                 </span>
               </div>
 
               <div className="zr-stack-sm">
                 <TextField
                   label="운용 자본"
-                  unit="USDT"
+                  unit="$"
                   inputMode="decimal"
                   tabularNums
                   disabled={isGuest}
@@ -569,7 +569,7 @@ export function StrategySettingsPage() {
                 <div className="zr-row-between">
                   <span className="ds-type-body2 ds-fg-secondary">1유닛당 배정 금액</span>
                   <span className="ds-type-t4 ds-tabular-nums">
-                    {formatUsdt(unitUsdt, 0)} USDT
+                    {formatUsdt(unitUsdt, 0)}
                   </span>
                 </div>
 
@@ -633,7 +633,7 @@ export function StrategySettingsPage() {
                       ? `활성 종목 배정 합계(${assignedUnits}U)가 총 유닛 수(${parsedTotalUnits}U)를 초과했어요. 종목별 유닛을 줄이거나 총 유닛 수를 늘려 주세요.`
                       : isTotalUnitsInvalid
                         ? '총 유닛 수는 10U 이상으로 설정해야 저장할 수 있어요.'
-                        : '운용 자본을 0 USDT보다 크게 입력해 주세요.'}
+                        : '운용 자본을 $0보다 크게 입력해 주세요.'}
                   </span>
                 </div>
               )}
@@ -912,7 +912,7 @@ export function StrategySettingsPage() {
                       1~3차 마틴게일 투입 미리보기
                     </span>
                     <span className="ds-type-caption2 ds-fg-tertiary ds-tabular-nums">
-                      1U = {formatUsdt(unitUsdt, 0)} USDT
+                      1U = {formatUsdt(unitUsdt, 0)}
                     </span>
                   </div>
                   <table className="zr-preview-table" aria-label="마틴게일 회차별 예산 미리보기">
@@ -929,7 +929,7 @@ export function StrategySettingsPage() {
                           <td className="ds-tabular-nums">{row.step}차</td>
                           <td className="ds-tabular-nums">{row.units.toFixed(2)} U</td>
                           <td className="ds-tabular-nums">
-                            {formatUsdt(row.budgetUsdt, 2)} USDT
+                            {formatUsdt(row.budgetUsdt, 2)}
                           </td>
                         </tr>
                       ))}

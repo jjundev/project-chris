@@ -552,6 +552,10 @@ export function SymbolDetailPage() {
         borderDownColor: colors.danger,
         wickUpColor: colors.success,
         wickDownColor: colors.danger,
+        priceFormat: {
+          type: 'custom',
+          formatter: (price: number) => formatPrice(symbol, price),
+        },
         autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
           const base = original();
           if (!fitAllLinesRef.current || strategyLinesRef.current.length === 0) {
@@ -1055,7 +1059,7 @@ export function SymbolDetailPage() {
                   className="zr-symbol-topbar-price ds-type-caption2 ds-fg-secondary ds-tabular-nums"
                   data-testid="topbar-sticky-price"
                 >
-                  {formatPrice(symbol, currentPriceStr)} USDT
+                  {formatPrice(symbol, currentPriceStr)}
                 </span>
               )}
             </span>
@@ -1095,7 +1099,6 @@ export function SymbolDetailPage() {
               resetKey={`${exchange}:${mode}:${symbol}`}
               className="ds-type-t1"
             />
-            <span className="ds-type-caption1 ds-fg-tertiary">USDT</span>
           </div>
           <Badge tone={markFresh ? 'success' : 'neutral'} size="sm">
             {markFresh ? '마크 실시간' : '최근 스냅샷'}
@@ -1108,14 +1111,14 @@ export function SymbolDetailPage() {
               <Badge tone="success" size="md" className="ds-tabular-nums">
                 롱 {formatPrice(symbol, pairPosition.long.entry_price)} ·{' '}
                 {formatQty(pairPosition.long.quantity, 4)}
-                {longPnl ? ` (${formatSignedUsdt(longPnl)} USDT)` : ''}
+                {longPnl ? ` (${formatSignedUsdt(longPnl)})` : ''}
               </Badge>
             )}
             {pairPosition.short && (
               <Badge tone="danger" size="md" className="ds-tabular-nums">
                 숏 {formatPrice(symbol, pairPosition.short.entry_price)} ·{' '}
                 {formatQty(pairPosition.short.quantity, 4)}
-                {shortPnl ? ` (${formatSignedUsdt(shortPnl)} USDT)` : ''}
+                {shortPnl ? ` (${formatSignedUsdt(shortPnl)})` : ''}
               </Badge>
             )}
           </div>
@@ -1190,7 +1193,7 @@ export function SymbolDetailPage() {
               {candles.length > 0 && (
                 <p className="ds-type-caption1 ds-fg-tertiary ds-tabular-nums">
                   최근 {candles.length}봉 로드 완료 · 종가{' '}
-                  {formatPrice(symbol, candles[candles.length - 1].close)} USDT
+                  {formatPrice(symbol, candles[candles.length - 1].close)}
                 </p>
               )}
             </div>
@@ -1458,7 +1461,7 @@ export function SymbolDetailPage() {
                           }`}
                           style={{ fontWeight: 600 }}
                         >
-                          {longPnl ? `${formatSignedUsdt(longPnl)} USDT` : '-'}
+                          {longPnl ? formatSignedUsdt(longPnl) : '-'}
                         </span>
                       </div>
                       <div className="zr-row-between ds-type-caption1 ds-fg-secondary ds-tabular-nums">
@@ -1484,7 +1487,7 @@ export function SymbolDetailPage() {
                           }`}
                           style={{ fontWeight: 600 }}
                         >
-                          {shortPnl ? `${formatSignedUsdt(shortPnl)} USDT` : '-'}
+                          {shortPnl ? formatSignedUsdt(shortPnl) : '-'}
                         </span>
                       </div>
                       <div className="zr-row-between ds-type-caption1 ds-fg-secondary ds-tabular-nums">
@@ -1616,7 +1619,7 @@ export function SymbolDetailPage() {
                       1~3차 마틴게일 투입 미리보기
                     </span>
                     <span className="ds-type-caption2 ds-fg-tertiary ds-tabular-nums">
-                      1유닛 = {formatUsdt(unitUsdtDec, 0)} USDT
+                      1유닛 = {formatUsdt(unitUsdtDec, 0)}
                     </span>
                   </div>
                   <div className="zr-martingale-list">
@@ -1624,7 +1627,7 @@ export function SymbolDetailPage() {
                       <div key={item.step} className="zr-martingale-row ds-tabular-nums">
                         <span className="ds-fg-secondary">{item.step}차 추가 진입</span>
                         <span style={{ fontWeight: 600 }}>
-                          {item.units.toFixed(2)} U · {formatUsdt(item.budgetUsdt, 2)} USDT
+                          {item.units.toFixed(2)} U · {formatUsdt(item.budgetUsdt, 2)}
                         </span>
                       </div>
                     ))}

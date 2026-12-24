@@ -317,13 +317,13 @@ export function FillsPage() {
               <span
                 className={`act-meta-value ds-tabular-nums ${getPnlToneClass(subtotal.realizedSum)}`}
               >
-                {formatSignedUsdt(subtotal.realizedSum, 2)} USDT
+                {formatSignedUsdt(subtotal.realizedSum, 2)}
               </span>
             </div>
             <div className="act-meta-item">
-              <span className="act-meta-label">수수료 합계 (USDT)</span>
+              <span className="act-meta-label">수수료 합계 ($)</span>
               <span className="act-meta-value ds-tabular-nums">
-                {formatUsdt(subtotal.commUsdtSum, 4)} USDT
+                {formatUsdt(subtotal.commUsdtSum, 4)}
                 {subtotal.hasNonUsdt ? ' · 비-USDT 제외' : ''}
               </span>
             </div>
@@ -378,7 +378,7 @@ export function FillsPage() {
                             )}`}
                             style={{ fontWeight: 700 }}
                           >
-                            {formatSignedUsdt(fill.net_realized_pnl, 2)} USDT
+                            {formatSignedUsdt(fill.net_realized_pnl, 2)}
                           </span>
                         ) : (
                           <span className="ds-type-caption1 ds-fg-tertiary">진입 체결</span>
@@ -403,7 +403,10 @@ export function FillsPage() {
                         <span className="act-meta-label">수수료</span>
                         <span className="act-meta-value ds-tabular-nums">
                           {fill.commission !== null
-                            ? `${fill.commission} ${fill.commission_asset || 'USDT'}`
+                            ? !fill.commission_asset ||
+                              fill.commission_asset.toUpperCase() === 'USDT'
+                              ? formatUsdt(fill.commission, 4)
+                              : `${fill.commission} ${fill.commission_asset}`
                             : '-'}
                         </span>
                       </div>
@@ -411,7 +414,7 @@ export function FillsPage() {
                         <span className="act-meta-label">실현 손익 (수수료 전)</span>
                         <span className="act-meta-value ds-tabular-nums">
                           {fill.realized_pnl !== null
-                            ? `${formatSignedUsdt(fill.realized_pnl, 2)} USDT`
+                            ? formatSignedUsdt(fill.realized_pnl, 2)
                             : '-'}
                         </span>
                       </div>

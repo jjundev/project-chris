@@ -742,9 +742,9 @@ export function MarketsPage() {
                     }
                     subtitle={
                       <span className="zr-market-symbol-sub">
-                        <span className="zr-market-symbol-name">
-                          {row.subtitle ?? row.base_asset}
-                        </span>
+                        {row.subtitle && (
+                          <span className="zr-market-symbol-name">{row.subtitle}</span>
+                        )}
                         <Badge
                           tone={row.category === 'tradfi' ? 'brand' : 'neutral'}
                           size="sm"

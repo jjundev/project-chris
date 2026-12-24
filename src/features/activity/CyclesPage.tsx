@@ -158,7 +158,7 @@ export function CyclesPage() {
                           style={{ fontWeight: 700 }}
                         >
                           {cycle.realized_pnl !== null && cycle.realized_pnl !== undefined
-                            ? `${formatSignedUsdt(cycle.realized_pnl, 2)} USDT`
+                            ? formatSignedUsdt(cycle.realized_pnl, 2)
                             : '-'}
                         </p>
                         {cycle.steps !== undefined && (
@@ -173,7 +173,7 @@ export function CyclesPage() {
                       <div className="act-meta-item">
                         <span className="act-meta-label">투입 증거금</span>
                         <span className="act-meta-value ds-tabular-nums">
-                          {cycle.committed_margin ? `${formatUsdt(cycle.committed_margin, 2)} USDT` : '-'}
+                          {cycle.committed_margin ? formatUsdt(cycle.committed_margin, 2) : '-'}
                         </span>
                       </div>
                       <div className="act-meta-item">

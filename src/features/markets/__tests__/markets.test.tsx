@@ -94,21 +94,21 @@ describe('MarketsPage (S2-1 & S2-1b)', () => {
     renderMarketsPage();
 
     await waitFor(() => {
-      expect(screen.getByText('BTC/USDT')).toBeInTheDocument();
+      expect(screen.getByText('비트코인')).toBeInTheDocument();
     });
 
     const searchInput = screen.getByLabelText('종목 검색');
     fireEvent.change(searchInput, { target: { value: '엔비디아' } });
 
     await waitFor(() => {
-      expect(screen.getByText('NVDA/USDT')).toBeInTheDocument();
-      expect(screen.queryByText('BTC/USDT')).not.toBeInTheDocument();
+      expect(screen.getByText('NVDA')).toBeInTheDocument();
+      expect(screen.queryByText('비트코인')).not.toBeInTheDocument();
     });
 
     fireEvent.change(searchInput, { target: { value: '비트코인' } });
     await waitFor(() => {
-      expect(screen.getByText('BTC/USDT')).toBeInTheDocument();
-      expect(screen.queryByText('NVDA/USDT')).not.toBeInTheDocument();
+      expect(screen.getByText('비트코인')).toBeInTheDocument();
+      expect(screen.queryByText('NVDA')).not.toBeInTheDocument();
     });
 
     // Quick chip toggle on and off
@@ -157,8 +157,8 @@ describe('MarketsPage (S2-1 & S2-1b)', () => {
     fireEvent.click(screen.getByRole('tab', { name: /전체 종목/ }));
 
     await waitFor(() => {
-      expect(screen.getByText('COIN01/USDT')).toBeInTheDocument();
-      expect(screen.queryByText('COIN21/USDT')).not.toBeInTheDocument();
+      expect(screen.getByText('COIN01')).toBeInTheDocument();
+      expect(screen.queryByText('COIN21')).not.toBeInTheDocument();
       expect(screen.getByText('1 / 2')).toBeInTheDocument();
     });
 
@@ -169,7 +169,7 @@ describe('MarketsPage (S2-1 & S2-1b)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
     await waitFor(() => {
-      expect(screen.getByText('COIN21/USDT')).toBeInTheDocument();
+      expect(screen.getByText('COIN21')).toBeInTheDocument();
       expect(screen.getByText('2 / 2')).toBeInTheDocument();
     });
   });
@@ -185,7 +185,7 @@ describe('MarketsPage (S2-1 & S2-1b)', () => {
     renderMarketsPage();
 
     await waitFor(() => {
-      expect(screen.getByText('BTC/USDT')).toBeInTheDocument();
+      expect(screen.getByText('BTC')).toBeInTheDocument();
     });
 
     expect(screen.queryByRole('button', { name: /티커 추가/ })).not.toBeInTheDocument();

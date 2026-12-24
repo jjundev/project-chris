@@ -277,7 +277,7 @@ export function AccountsPage() {
                           <p className="ds-type-caption1 ds-fg-tertiary ds-tabular-nums">
                             활성 {runtime.active_symbol_count}종목
                             {runtime.total_net_pnl !== null
-                              ? ` · 총 손익 ${formatSignedUsdt(runtime.total_net_pnl)} USDT`
+                              ? ` · 총 손익 ${formatSignedUsdt(runtime.total_net_pnl)}`
                               : ''}
                           </p>
                         ) : (

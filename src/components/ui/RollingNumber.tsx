@@ -17,7 +17,7 @@ interface RollTransition {
 const ROLL_DURATION_MS = 220;
 
 function parseComparableNumber(raw: string): number | null {
-  const cleaned = raw.replace(/[,\s+]/g, '');
+  const cleaned = raw.replace(/[,\s+$]/g, '');
   if (!cleaned || cleaned === '-') return null;
   const n = Number(cleaned);
   return Number.isFinite(n) ? n : null;

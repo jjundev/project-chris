@@ -1034,6 +1034,14 @@ export function InflectionPage() {
 
       let created: ManagedSeries;
 
+      const seriesPriceFormat =
+        scaleMode === 'pct'
+          ? pctPriceFormat
+          : {
+              type: 'custom' as const,
+              formatter: (price: number) => formatPrice(sym, price),
+            };
+
       try {
         if (useCandle) {
           const series = chart.addCandlestickSeries({
@@ -1044,7 +1052,7 @@ export function InflectionPage() {
             borderDownColor: toRgba(chartPalette.fgDanger, 1),
             wickUpColor: toRgba(chartPalette.fgSuccess, 1),
             wickDownColor: toRgba(chartPalette.fgDanger, 1),
-            ...(scaleMode === 'pct' ? { priceFormat: pctPriceFormat } : {}),
+            priceFormat: seriesPriceFormat,
           });
           created = {
             symbol: sym,
@@ -1061,7 +1069,7 @@ export function InflectionPage() {
             lineWidth: 2,
             lastValueVisible: isPrimary || scaleMode === 'pct',
             priceLineVisible: isPrimary,
-            ...(scaleMode === 'pct' ? { priceFormat: pctPriceFormat } : {}),
+            priceFormat: seriesPriceFormat,
           });
           created = {
             symbol: sym,

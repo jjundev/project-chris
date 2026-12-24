@@ -269,7 +269,7 @@ export function AccountNewWizardPage() {
                 <div className="zr-kv-row">
                   <span className="ds-type-body2 ds-fg-secondary">가용 잔고</span>
                   <span className="ds-type-body1 ds-tabular-nums" style={{ fontWeight: 600 }}>
-                    {formatUsdt(probeResult.available_usdt)} USDT
+                    {formatUsdt(probeResult.available_usdt)}
                   </span>
                 </div>
 

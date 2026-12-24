@@ -92,11 +92,11 @@ describe('Phase 3 full routed app integration', () => {
     renderRoutedApp(['/home']);
 
     await waitFor(() => {
-      expect(screen.getByText('BTC/USDT')).toBeInTheDocument();
+      expect(screen.getByText('BTC')).toBeInTheDocument();
     });
 
     // Click active position row to drill down to S2-2 SymbolDetailPage
-    fireEvent.click(screen.getByText('BTC/USDT'));
+    fireEvent.click(screen.getByText('BTC'));
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /전략/ })).toBeInTheDocument();
@@ -116,11 +116,11 @@ describe('Phase 3 full routed app integration', () => {
       expect(screen.getByRole('heading', { name: '성과 애널리틱스' })).toBeInTheDocument();
     });
 
-    // Click symbol contribution row (BTC/USDT) to open PositionsHistoryPage filtered by symbol
+    // Click symbol contribution row (BTC) to open PositionsHistoryPage filtered by symbol
     await waitFor(() => {
-      expect(screen.getByText('BTC/USDT')).toBeInTheDocument();
+      expect(screen.getByText('BTC')).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByText('BTC/USDT'));
+    fireEvent.click(screen.getByText('BTC'));
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: '방향별 포지션 이력' })).toBeInTheDocument();
@@ -139,7 +139,7 @@ describe('Phase 3 full routed app integration', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: '자본·전략 배분' })).toBeInTheDocument();
-      expect(screen.getByRole('dialog')).toHaveTextContent('BTC/USDT');
+      expect(screen.getByRole('dialog')).toHaveTextContent('BTC 전략 설정');
     });
   });
 

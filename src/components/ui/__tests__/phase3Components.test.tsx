@@ -48,6 +48,30 @@ describe('Phase 3 UI motion & helper components', () => {
       expect(container.querySelectorAll('.ds-roll-track--down').length).toBeGreaterThan(0);
     });
 
+    it('detects up/down roll direction accurately for $-prefixed prices and signed amounts', () => {
+      const { rerender, container } = render(
+        <UserPreferencesProvider>
+          <RollingNumber value="+$13.40" data-testid="hero-usd" />
+        </UserPreferencesProvider>,
+      );
+
+      rerender(
+        <UserPreferencesProvider>
+          <RollingNumber value="+$18.90" data-testid="hero-usd" />
+        </UserPreferencesProvider>,
+      );
+      expect(screen.getByTestId('hero-usd')).toHaveTextContent('+$18.90');
+      expect(container.querySelectorAll('.ds-roll-track--up').length).toBeGreaterThan(0);
+
+      rerender(
+        <UserPreferencesProvider>
+          <RollingNumber value="-$5.20" data-testid="hero-usd" />
+        </UserPreferencesProvider>,
+      );
+      expect(screen.getByTestId('hero-usd')).toHaveTextContent('-$5.20');
+      expect(container.querySelectorAll('.ds-roll-track--down').length).toBeGreaterThan(0);
+    });
+
     it('renders statically when liveNumberMotionEnabled is OFF', () => {
       window.localStorage.setItem(
         STORAGE_KEYS.UI_PREFERENCES,

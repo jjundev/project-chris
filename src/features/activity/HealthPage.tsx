@@ -250,7 +250,7 @@ export function HealthPage() {
                     <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-0-5)' }}>
                       <span className="ds-type-caption1 ds-fg-secondary">거래소 잔고 스냅샷</span>
                       <span className="ds-type-t4 ds-tabular-nums">
-                        {formatUsdt(balanceSnap.available_usd, 2)} USD
+                        {formatUsdt(balanceSnap.available_usd, 2)}
                       </span>
                     </div>
                     {balanceSnap.margin_mode && (

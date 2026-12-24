@@ -48,13 +48,15 @@ export function getPriceDecimals(symbol: string, price: NumericLike): number {
 }
 
 /**
- * lh() symbol display formatter: BTCUSDT -> BTC/USDT
+ * Symbol display formatter: BTCUSDT -> BTC, ETH/USDT -> ETH (keeps non-USDT pairs intact)
  */
 export function formatSymbolDisplay(symbol: string): string {
   const clean = symbol.trim().toUpperCase();
-  if (clean.includes('/')) return clean;
+  if (clean.endsWith('/USDT') && clean.length > 5) {
+    return clean.slice(0, -5);
+  }
   if (clean.endsWith('USDT') && clean.length > 4) {
-    return `${clean.slice(0, -4)}/USDT`;
+    return clean.slice(0, -4);
   }
   return clean;
 }
@@ -78,22 +80,48 @@ function addCommas(fixedStr: string): string {
 
 export function formatPrice(symbol: string, price: NumericLike): string {
   if (!isValidNumeric(price)) return '-';
-  const decimals = getPriceDecimals(symbol, price);
-  return addCommas(toDec(price).toFixed(decimals));
+  const d = toDec(price);
+  const decimals = getPriceDecimals(symbol, d);
+  const absFormatted = addCommas(d.abs().toFixed(decimals));
+  return d.lt(0) ? `-$${absFormatted}` : `$${absFormatted}`;
 }
 
 export function formatUsdt(value: NumericLike, decimals = 2): string {
   if (!isValidNumeric(value)) return '-';
-  return addCommas(toDec(value).toFixed(decimals));
+  const d = toDec(value);
+  const absFormatted = addCommas(d.abs().toFixed(decimals));
+  return d.lt(0) ? `-$${absFormatted}` : `$${absFormatted}`;
 }
 
 export function formatSignedUsdt(value: NumericLike, decimals = 2): string {
   if (!isValidNumeric(value)) return '-';
   const d = toDec(value);
   const absFormatted = addCommas(d.abs().toFixed(decimals));
+  if (d.gt(0)) return `+$${absFormatted}`;
+  if (d.lt(0)) return `-$${absFormatted}`;
+  return `$${absFormatted}`;
+}
+
+export function formatSignedNumber(value: NumericLike, decimals = 2): string {
+  if (!isValidNumeric(value)) return '-';
+  const d = toDec(value);
+  const absFormatted = addCommas(d.abs().toFixed(decimals));
   if (d.gt(0)) return `+${absFormatted}`;
   if (d.lt(0)) return `-${absFormatted}`;
   return absFormatted;
+}
+
+export function formatSignedAsset(
+  value: NumericLike,
+  asset?: string | null,
+  decimals = 2,
+): string {
+  if (!isValidNumeric(value)) return '-';
+  const normalizedAsset = (asset ?? '').trim().toUpperCase();
+  if (!normalizedAsset || normalizedAsset === 'USDT') {
+    return formatSignedUsdt(value, decimals);
+  }
+  return `${formatSignedNumber(value, decimals)} ${normalizedAsset}`;
 }
 
 export function formatPercent(value: NumericLike, decimals = 2, signed = true): string {

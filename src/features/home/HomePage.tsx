@@ -556,7 +556,6 @@ export function HomePage() {
                     className={`ds-type-display ${getPnlColorClass(totalNetPnl)}`}
                     data-testid="home-total-net-pnl"
                   />
-                  <span className="zr-home-hero-unit">USDT</span>
                 </div>
 
                 {pnlMetrics?.usedDefaultFeeRate && (
@@ -571,7 +570,7 @@ export function HomePage() {
                 <div className="zr-home-metric">
                   <span className="zr-home-metric-label">가용 잔고</span>
                   <span className="zr-home-metric-value ds-tabular-nums">
-                    {formatUsdt(dashboard.balance_usdt, 2)} USDT
+                    {formatUsdt(dashboard.balance_usdt, 2)}
                   </span>
                 </div>
                 <div className="zr-home-metric">
@@ -579,7 +578,7 @@ export function HomePage() {
                   <span
                     className={`zr-home-metric-value ds-tabular-nums ${getPnlColorClass(netRealizedPnl)}`}
                   >
-                    {formatSignedUsdt(netRealizedPnl, 2)} USDT
+                    {formatSignedUsdt(netRealizedPnl, 2)}
                   </span>
                 </div>
                 <div className="zr-home-metric">
@@ -587,7 +586,7 @@ export function HomePage() {
                   <span
                     className={`zr-home-metric-value ds-tabular-nums ${getPnlColorClass(openUnrealizedPnl)}`}
                   >
-                    {formatSignedUsdt(openUnrealizedPnl, 2)} USDT
+                    {formatSignedUsdt(openUnrealizedPnl, 2)}
                   </span>
                 </div>
               </div>
@@ -667,7 +666,6 @@ export function HomePage() {
                                   {formatSignedUsdt(item.netPnl, 2)}
                                 </span>
                               </PriceFlash>
-                              <span className="ds-type-caption2 ds-fg-tertiary">USDT</span>
                             </div>
                           }
                         />

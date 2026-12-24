@@ -13,6 +13,7 @@ import {
 import { useScope } from '@/core/scope/ScopeContext';
 import {
   formatKstTime,
+  formatSignedAsset,
   formatSignedUsdt,
   formatSymbolDisplay,
   isValidNumeric,
@@ -114,13 +115,13 @@ export function IncomePage() {
               <Card variant="subtle" padding="compact" className="act-kpi-card">
                 <span className="act-kpi-label">조회 거래 수수료 합계</span>
                 <p className={`act-kpi-value ds-tabular-nums ${getPnlToneClass(summary.commission)}`}>
-                  {formatSignedUsdt(summary.commission, 6)} USDT
+                  {formatSignedUsdt(summary.commission, 6)}
                 </p>
               </Card>
               <Card variant="subtle" padding="compact" className="act-kpi-card">
                 <span className="act-kpi-label">조회 펀딩비 합계</span>
                 <p className={`act-kpi-value ds-tabular-nums ${getPnlToneClass(summary.funding)}`}>
-                  {formatSignedUsdt(summary.funding, 6)} USDT
+                  {formatSignedUsdt(summary.funding, 6)}
                 </p>
               </Card>
             </div>
@@ -163,7 +164,7 @@ export function IncomePage() {
                           className={`ds-type-body2 ds-tabular-nums ${getPnlToneClass(item.income)}`}
                           style={{ fontWeight: 700 }}
                         >
-                          {formatSignedUsdt(item.income, 6)} {item.asset}
+                          {formatSignedAsset(item.income, item.asset, 6)}
                         </p>
                       </div>
                     </div>

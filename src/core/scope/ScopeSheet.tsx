@@ -237,7 +237,7 @@ export function ScopeSheet() {
                             >
                               총 손익{' '}
                               {runtime.total_net_pnl != null
-                                ? `${formatSignedUsdt(runtime.total_net_pnl)} USDT`
+                                ? formatSignedUsdt(runtime.total_net_pnl)
                                 : '확인 중'}
                             </span>
                           </div>

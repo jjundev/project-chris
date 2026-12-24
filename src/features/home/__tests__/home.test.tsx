@@ -84,9 +84,9 @@ describe('Home feature (S1-1 & S1-2)', () => {
     expect(screen.getByText('미실현 손익')).toBeInTheDocument();
 
     // Active positions rendered with symbol & quantities
-    expect(screen.getByText('BTC/USDT')).toBeInTheDocument();
-    expect(screen.getByText('ETH/USDT')).toBeInTheDocument();
-    expect(screen.getByText('SOL/USDT')).toBeInTheDocument();
+    expect(screen.getByText('BTC')).toBeInTheDocument();
+    expect(screen.getByText('ETH')).toBeInTheDocument();
+    expect(screen.getByText('SOL')).toBeInTheDocument();
     expect(screen.getByText('L 0.02 · S 0.01')).toBeInTheDocument();
 
     // Admin primary action opens S1-2 BotControlSheet
@@ -104,7 +104,7 @@ describe('Home feature (S1-1 & S1-2)', () => {
 
     // Close sheet and verify clicking a position navigates to /markets/BTCUSDT
     fireEvent.click(screen.getByRole('button', { name: '닫기' }));
-    fireEvent.click(screen.getByRole('button', { name: 'BTC/USDT 종목 상세 보기' }));
+    fireEvent.click(screen.getByRole('button', { name: 'BTC 종목 상세 보기' }));
     await waitFor(() => {
       expect(screen.getByTestId('current-path')).toHaveTextContent('/markets/BTCUSDT');
     });
@@ -129,7 +129,7 @@ describe('Home feature (S1-1 & S1-2)', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('home-total-net-pnl')).toBeInTheDocument();
-      expect(screen.getByText('BTC/USDT')).toBeInTheDocument();
+      expect(screen.getByText('BTC')).toBeInTheDocument();
     });
 
     // Strictly zero write controls in DOM for Guest

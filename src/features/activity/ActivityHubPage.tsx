@@ -351,7 +351,7 @@ export function ActivityHubPage() {
                   <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-0-5)' }}>
                     <span className="ds-type-caption1 ds-fg-secondary">기준 원금</span>
                     <span className="ds-type-t4 ds-tabular-nums">
-                      {formatUsdt(resolvedPrincipal.value, 2)} USDT
+                      {formatUsdt(resolvedPrincipal.value, 2)}
                     </span>
                   </div>
                   {isAdmin && (
@@ -373,7 +373,7 @@ export function ActivityHubPage() {
                     <span className="act-kpi-label">총 순손익</span>
                     {netEquity && (
                       <span className="act-kpi-sub ds-tabular-nums">
-                        실질 자산 {formatUsdt(netEquity, 2)} USDT
+                        실질 자산 {formatUsdt(netEquity, 2)}
                       </span>
                     )}
                   </div>
@@ -389,7 +389,7 @@ export function ActivityHubPage() {
                         pnlSummary.total_net_pnl,
                       )}`}
                     >
-                      {formatSignedUsdt(pnlSummary.total_net_pnl, 2)} USDT
+                      {formatSignedUsdt(pnlSummary.total_net_pnl, 2)}
                     </p>
                   )}
                 </Card>
@@ -415,7 +415,7 @@ export function ActivityHubPage() {
                       pnlSummary.net_realized_pnl,
                     )}`}
                   >
-                    {formatSignedUsdt(pnlSummary.net_realized_pnl, 2)} USDT
+                    {formatSignedUsdt(pnlSummary.net_realized_pnl, 2)}
                   </p>
                   <span className="act-kpi-sub ds-tabular-nums">
                     총 실현 {formatSignedUsdt(pnlSummary.gross_realized_pnl, 2)}
@@ -425,17 +425,17 @@ export function ActivityHubPage() {
                 <Card variant="elevated" padding="compact" className="act-kpi-card">
                   <span className="act-kpi-label">수수료·펀딩비</span>
                   <p className="act-kpi-value ds-tabular-nums">
-                    {formatUsdt(pnlSummary.total_commission_paid, 2)} USDT
+                    {formatUsdt(pnlSummary.total_commission_paid, 2)}
                   </p>
                   <span className="act-kpi-sub ds-tabular-nums">
-                    펀딩 {formatSignedUsdt(pnlSummary.funding_fee, 2)} USDT
+                    펀딩 {formatSignedUsdt(pnlSummary.funding_fee, 2)}
                   </span>
                 </Card>
 
                 <Card variant="elevated" padding="compact" className="act-kpi-card">
                   <span className="act-kpi-label">체결 거래량·건수</span>
                   <p className="act-kpi-value ds-tabular-nums">
-                    {formatUsdt(fillsVolume, 0)} USDT
+                    {formatUsdt(fillsVolume, 0)}
                   </p>
                   <span className="act-kpi-sub ds-tabular-nums">
                     누적 {pnlSummary.fill_count}건 · 최근 체결 100건 기준
@@ -465,7 +465,7 @@ export function ActivityHubPage() {
                               <span
                                 className={`ds-type-caption2 ds-tabular-nums ${getPnlToneClass(combined)}`}
                               >
-                                {formatSignedUsdt(combined, 2)} USDT
+                                {formatSignedUsdt(combined, 2)}
                               </span>
                             </div>
                           </button>
@@ -497,7 +497,7 @@ export function ActivityHubPage() {
                       strategyData.summary.net_realized_pnl,
                     )}`}
                   >
-                    {formatSignedUsdt(strategyData.summary.net_realized_pnl, 2)} USDT
+                    {formatSignedUsdt(strategyData.summary.net_realized_pnl, 2)}
                   </p>
                 </Card>
                 <Card variant="elevated" padding="compact" className="act-kpi-card">
@@ -507,13 +507,13 @@ export function ActivityHubPage() {
                       strategyData.summary.realized_pnl,
                     )}`}
                   >
-                    {formatSignedUsdt(strategyData.summary.realized_pnl, 2)} USDT
+                    {formatSignedUsdt(strategyData.summary.realized_pnl, 2)}
                   </p>
                 </Card>
                 <Card variant="elevated" padding="compact" className="act-kpi-card">
                   <span className="act-kpi-label">거래 수수료</span>
                   <p className="act-kpi-value ds-tabular-nums">
-                    {formatUsdt(strategyData.summary.commission, 2)} USDT
+                    {formatUsdt(strategyData.summary.commission, 2)}
                   </p>
                 </Card>
                 <Card variant="elevated" padding="compact" className="act-kpi-card">
@@ -523,7 +523,7 @@ export function ActivityHubPage() {
                       strategyData.summary.funding,
                     )}`}
                   >
-                    {formatSignedUsdt(strategyData.summary.funding, 2)} USDT
+                    {formatSignedUsdt(strategyData.summary.funding, 2)}
                   </p>
                 </Card>
               </div>
@@ -628,7 +628,7 @@ export function ActivityHubPage() {
           </p>
           <TextField
             label="기준 원금"
-            unit="USDT"
+            unit="$"
             inputMode="decimal"
             tabularNums
             value={principalInput}

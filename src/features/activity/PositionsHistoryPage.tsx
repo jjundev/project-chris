@@ -188,7 +188,7 @@ export function PositionsHistoryPage() {
                           className={`ds-type-body1 ds-tabular-nums ${getPnlToneClass(item.net_pnl)}`}
                           style={{ fontWeight: 700 }}
                         >
-                          {formatSignedUsdt(item.net_pnl, 2)} USDT
+                          {formatSignedUsdt(item.net_pnl, 2)}
                         </p>
                         <span className="ds-type-caption2 ds-fg-tertiary ds-tabular-nums">
                           수수료 {formatUsdt(item.commission, 2)}
@@ -237,7 +237,7 @@ export function PositionsHistoryPage() {
                       <div className="act-meta-item">
                         <span className="act-meta-label">실현 손익 (수수료 전)</span>
                         <span className="act-meta-value ds-tabular-nums">
-                          {formatSignedUsdt(item.realized_pnl, 2)} USDT
+                          {formatSignedUsdt(item.realized_pnl, 2)}
                         </span>
                       </div>
                     </div>

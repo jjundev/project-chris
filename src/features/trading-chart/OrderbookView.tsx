@@ -152,7 +152,7 @@ export function OrderbookView({ symbol, compact = false, onOpenFullScreen }: Ord
       </div>
 
       <div className="zr-orderbook-cols" aria-hidden="true">
-        <span className="zr-orderbook-col-price">가격 (USDT)</span>
+        <span className="zr-orderbook-col-price">가격 ($)</span>
         <span className="zr-orderbook-col-qty">수량</span>
         <span className="zr-orderbook-col-cum">누적</span>
       </div>

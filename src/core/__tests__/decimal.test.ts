@@ -8,8 +8,10 @@ import {
   calcTotalNetPnl,
   calcUnitUsdt,
   formatPrice,
+  formatSignedAsset,
   formatSignedUsdt,
   formatSymbolDisplay,
+  formatUsdt,
   getPriceDecimals,
   normalizeSymbolInput,
 } from '@/core/math/decimal';
@@ -24,9 +26,10 @@ describe('core/math/decimal', () => {
     expect(getPriceDecimals('BTCUSDT', 96420.5)).toBe(2);
   });
 
-  it('formats symbols via lh() and normalizes manual ticker input', () => {
-    expect(formatSymbolDisplay('BTCUSDT')).toBe('BTC/USDT');
-    expect(formatSymbolDisplay('ETH/USDT')).toBe('ETH/USDT');
+  it('formats symbols as base asset (strips USDT) and normalizes manual ticker input', () => {
+    expect(formatSymbolDisplay('BTCUSDT')).toBe('BTC');
+    expect(formatSymbolDisplay('ETH/USDT')).toBe('ETH');
+    expect(formatSymbolDisplay('BTC/USDC')).toBe('BTC/USDC');
     expect(normalizeSymbolInput('btc')).toBe('BTCUSDT');
     expect(normalizeSymbolInput('sol/usdt')).toBe('SOLUSDT');
     expect(normalizeSymbolInput('!!invalid!!')).toBeNull();
@@ -47,8 +50,15 @@ describe('core/math/decimal', () => {
 
     const totalNet = calcTotalNetPnl('184.20', '37.14', '1.90');
     expect(totalNet.toFixed(2)).toBe('219.44');
-    expect(formatSignedUsdt(totalNet)).toBe('+219.44');
-    expect(formatPrice('BTCUSDT', '96420.5')).toBe('96,420.50');
+    expect(formatSignedUsdt(totalNet)).toBe('+$219.44');
+    expect(formatSignedUsdt('-13.40')).toBe('-$13.40');
+    expect(formatSignedUsdt('0')).toBe('$0.00');
+    expect(formatUsdt('13.40')).toBe('$13.40');
+    expect(formatUsdt(null)).toBe('-');
+    expect(formatSignedAsset('-0.0012', 'BNB', 4)).toBe('-0.0012 BNB');
+    expect(formatSignedAsset('14.6', 'USDT', 2)).toBe('+$14.60');
+    expect(formatPrice('BTCUSDT', '96420.5')).toBe('$96,420.50');
+    expect(formatPrice('BTCUSDT', null)).toBe('-');
   });
 
   it('calculates unit budget (floor) and 1~3x martingale preview with 1.4 fallback', () => {

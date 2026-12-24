@@ -424,7 +424,7 @@ describe('InflectionPage component', () => {
 
     // Click ETH chip -> switches primarySymbol to ETHUSDT
     const ethMainBtn = within(ethChip).getByRole('button', {
-      name: /^ETH\/USDT/,
+      name: /^ETH/,
       pressed: false,
     });
     fireEvent.click(ethMainBtn);
@@ -493,13 +493,13 @@ describe('InflectionPage component', () => {
     fireEvent.change(searchInput, { target: { value: 'SOL' } });
 
     const solSelectBtn = await within(dialog).findByRole('button', {
-      name: /SOL\/USDT\s+Crypto/,
+      name: /SOL\s+Crypto/,
     });
     fireEvent.click(solSelectBtn);
 
     // Toggle favorite on SOLUSDT
     const solFavBtn = within(dialog).getByRole('button', {
-      name: /SOL\/USDT 즐겨찾기 추가/,
+      name: /SOL 즐겨찾기 추가/,
     });
     fireEvent.click(solFavBtn);
 
@@ -572,7 +572,7 @@ describe('InflectionPage component', () => {
 
       const bubble = await screen.findByTestId('inflection-chart-helper-bubble');
       expect(bubble).toHaveTextContent('KST');
-      expect(bubble).toHaveTextContent('BTC/USDT');
+      expect(bubble).toHaveTextContent('BTC');
 
       unmount();
 

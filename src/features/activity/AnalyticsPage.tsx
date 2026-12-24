@@ -176,7 +176,7 @@ export function AnalyticsPage() {
                     pnlSummary.total_net_pnl,
                   )}`}
                 >
-                  {formatSignedUsdt(pnlSummary.total_net_pnl, 2)} USDT
+                  {formatSignedUsdt(pnlSummary.total_net_pnl, 2)}
                 </p>
               )}
               <span className="act-kpi-sub ds-tabular-nums">
@@ -191,7 +191,7 @@ export function AnalyticsPage() {
               </p>
               <span className="act-kpi-sub ds-tabular-nums">
                 {tpStats.avgNetProfit !== null
-                  ? `평균 ${formatSignedUsdt(tpStats.avgNetProfit, 2)} USDT (${tpStats.winCount}/${tpStats.totalCloseCount})`
+                  ? `평균 ${formatSignedUsdt(tpStats.avgNetProfit, 2)} (${tpStats.winCount}/${tpStats.totalCloseCount})`
                   : '청산 체결 없음'}
               </span>
               <span className="act-kpi-sub">최근 체결 100건 기준</span>
@@ -203,14 +203,14 @@ export function AnalyticsPage() {
                 {feeBurdenPct !== null ? formatPercent(feeBurdenPct, 2, false) : '-'}
               </p>
               <span className="act-kpi-sub ds-tabular-nums">
-                누적 수수료 {formatUsdt(pnlSummary.total_commission_paid, 2)} USDT
+                누적 수수료 {formatUsdt(pnlSummary.total_commission_paid, 2)}
               </span>
             </Card>
 
             <Card variant="elevated" padding="compact" className="act-kpi-card">
               <span className="act-kpi-label">활성 증거금</span>
               <p className="act-kpi-value ds-tabular-nums">
-                {formatUsdt(pnlSummary.open_position_margin, 2)} USDT
+                {formatUsdt(pnlSummary.open_position_margin, 2)}
               </p>
               <span className="act-kpi-sub">현재 보유 포지션 기준</span>
             </Card>
@@ -257,7 +257,7 @@ export function AnalyticsPage() {
                             className={`ds-type-body2 ds-tabular-nums ${getPnlToneClass(row.net)}`}
                             style={{ fontWeight: 600 }}
                           >
-                            {formatSignedUsdt(row.net, 2)} USDT
+                            {formatSignedUsdt(row.net, 2)}
                           </span>
                           <ChevronRight size={18} className="ds-fg-tertiary" aria-hidden="true" />
                         </div>

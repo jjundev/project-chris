@@ -221,8 +221,8 @@ describe('Settings feature pages (S4-1 ~ S4-4)', () => {
 
       // Wait for mock data load (Binance demo: 60U zone + 20U trend = 80U / 100U)
       await waitFor(() => {
-        expect(screen.getByText('BTC/USDT')).toBeInTheDocument();
-        expect(screen.getByText('XRP/USDT')).toBeInTheDocument();
+        expect(screen.getByText('BTC')).toBeInTheDocument();
+        expect(screen.getByText('XRP')).toBeInTheDocument();
       });
 
       const totalUnitsInput = screen.getByLabelText('총 유닛 수') as HTMLInputElement;
@@ -238,8 +238,8 @@ describe('Settings feature pages (S4-1 ~ S4-4)', () => {
       fireEvent.change(totalUnitsInput, { target: { value: '100' } });
       expect(saveBtn).toBeEnabled();
 
-      // Open Trend symbol XRP/USDT in S4-2b BottomSheet and edit trend_tp_pct
-      fireEvent.click(screen.getByText('XRP/USDT'));
+      // Open Trend symbol XRP in S4-2b BottomSheet and edit trend_tp_pct
+      fireEvent.click(screen.getByText('XRP'));
       const dialog = await screen.findByRole('dialog');
       const tpInput = within(dialog).getByLabelText('추세 익절 목표 (%)') as HTMLInputElement;
       expect(tpInput.value).toBe('3.0');
@@ -281,7 +281,7 @@ describe('Settings feature pages (S4-1 ~ S4-4)', () => {
       renderSettingsRoute(['/settings/strategy?symbol=BTCUSDT']);
 
       await waitFor(() => {
-        expect(screen.getByRole('dialog')).toHaveTextContent('BTC/USDT 전략 설정');
+        expect(screen.getByRole('dialog')).toHaveTextContent('BTC 전략 설정');
       });
 
       // Martingale preview table visible
@@ -566,7 +566,7 @@ describe('Settings feature pages (S4-1 ~ S4-4)', () => {
 
       // Visited account shows real runtime summary from in-memory cache
       expect(screen.getByText('운용 중')).toBeInTheDocument();
-      expect(screen.getByText('활성 3종목 · 총 손익 +219.44 USDT')).toBeInTheDocument();
+      expect(screen.getByText('활성 3종목 · 총 손익 +$219.44')).toBeInTheDocument();
 
       // Unvisited account shows honest prompt and NEVER fabricates "대기 중"
       expect(screen.getByText('선택해 현황 보기')).toBeInTheDocument();
