@@ -76,9 +76,20 @@ describe('Home feature (S1-1 & S1-2)', () => {
       expect(screen.getByTestId('home-total-net-pnl')).toBeInTheDocument();
     });
 
-    // Total Net PnL & default fee caption (SOLUSDT falls back to default_close_fee_rate in mockServer)
+    // Total Net PnL & default fee helper bubble (SOLUSDT falls back to default_close_fee_rate in mockServer)
     expect(screen.getByTestId('home-total-net-pnl')).toHaveClass('ds-tabular-nums');
-    expect(screen.getByText('기본 수수료율로 추정')).toBeInTheDocument();
+    expect(screen.queryByText('기본 수수료율로 추정')).not.toBeInTheDocument();
+    const feeHelperBtn = screen.getByRole('button', { name: '수수료 추정 안내' });
+    expect(feeHelperBtn).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(feeHelperBtn);
+    expect(feeHelperBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('기본 수수료율로 추정');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(feeHelperBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('기본 수수료율로 추정')).not.toBeInTheDocument();
+
     expect(screen.getByText('가용 잔고')).toBeInTheDocument();
     expect(screen.getByText('실현 순손익')).toBeInTheDocument();
     expect(screen.getByText('미실현 손익')).toBeInTheDocument();

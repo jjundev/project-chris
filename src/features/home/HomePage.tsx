@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -80,9 +80,12 @@ export function HomePage() {
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [botSheetOpen, setBotSheetOpen] = useState(false);
+  const [feeHelperOpen, setFeeHelperOpen] = useState(false);
 
   const reqSeqRef = useRef(0);
   const emergencyErrorsRef = useRef(0);
+  const feeHelperRef = useRef<HTMLDivElement | null>(null);
+  const feeHelperId = useId();
   const accountId = activeAccount?.id ?? null;
 
   const fetchDashboardBundle = useCallback(
@@ -156,6 +159,7 @@ export function HomePage() {
     setEmergencyState(IDLE_EMERGENCY_STATE);
     setLoadError(null);
     setBotSheetOpen(false);
+    setFeeHelperOpen(false);
     emergencyErrorsRef.current = 0;
 
     if (!isScopeReady || !accountId) {
@@ -172,6 +176,26 @@ export function HomePage() {
       window.clearInterval(intervalId);
     };
   }, [isScopeReady, accountId, exchange, mode, fetchDashboardBundle]);
+
+  useEffect(() => {
+    if (!feeHelperOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (feeHelperRef.current && !feeHelperRef.current.contains(event.target as Node)) {
+        setFeeHelperOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setFeeHelperOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [feeHelperOpen]);
 
   // Admin-only Position SSE subscription (Guest receives 'disabled' with 0 network calls)
   useEffect(() => {
@@ -535,9 +559,31 @@ export function HomePage() {
           <div className="zr-home-col">
             <Card variant="elevated">
               <div className="zr-home-hero-header">
-                <span className="ds-type-body2 ds-fg-secondary" style={{ fontWeight: 500 }}>
-                  총 손익 (수수료·평가 반영)
-                </span>
+                <div className="zr-home-hero-title-group">
+                  <span className="ds-type-body2 ds-fg-secondary" style={{ fontWeight: 500 }}>
+                    총 손익 (수수료·평가 반영)
+                  </span>
+                  {pnlMetrics?.usedDefaultFeeRate && (
+                    <div className="zr-home-fee-helper" ref={feeHelperRef}>
+                      <button
+                        type="button"
+                        className="zr-home-fee-helper-btn"
+                        aria-label="수수료 추정 안내"
+                        aria-expanded={feeHelperOpen}
+                        aria-controls={feeHelperId}
+                        onClick={() => setFeeHelperOpen((prev) => !prev)}
+                      >
+                        <Info size={15} aria-hidden="true" />
+                      </button>
+                      {feeHelperOpen && (
+                        <div id={feeHelperId} role="tooltip" className="zr-home-fee-bubble">
+                          <span className="zr-home-fee-bubble-caret" aria-hidden="true" />
+                          <span>기본 수수료율로 추정</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
                 <button
                   type="button"
                   className="zr-home-hero-link"
@@ -548,22 +594,13 @@ export function HomePage() {
                 </button>
               </div>
 
-              <div className="zr-stack-sm">
-                <div className="zr-home-hero-value">
-                  <RollingNumber
-                    value={formatSignedUsdt(totalNetPnl, 2)}
-                    resetKey={`${exchange}:${mode}:${activeAccount?.id ?? 'none'}`}
-                    className={`ds-type-display ${getPnlColorClass(totalNetPnl)}`}
-                    data-testid="home-total-net-pnl"
-                  />
-                </div>
-
-                {pnlMetrics?.usedDefaultFeeRate && (
-                  <p className="zr-home-fee-caption">
-                    <Info size={14} aria-hidden="true" />
-                    <span>기본 수수료율로 추정</span>
-                  </p>
-                )}
+              <div className="zr-home-hero-value">
+                <RollingNumber
+                  value={formatSignedUsdt(totalNetPnl, 2)}
+                  resetKey={`${exchange}:${mode}:${activeAccount?.id ?? 'none'}`}
+                  className={`ds-type-display ${getPnlColorClass(totalNetPnl)}`}
+                  data-testid="home-total-net-pnl"
+                />
               </div>
 
               <div className="zr-home-metrics">
