@@ -729,40 +729,44 @@ export function SymbolDetailPage() {
       // fallback to full loaded range
     }
 
-    const hl = findVisibleHighLow(currentCandles, visibleFrom, visibleTo);
+    const priceMode = chartTypeRef.current;
+    const isLine = priceMode === 'line';
+    const hl = findVisibleHighLow(currentCandles, visibleFrom, visibleTo, priceMode);
     if (!hl) {
       setHighLowLabels({ high: null, low: null });
       return;
     }
 
     const rightSafeMargin = detailedChartRef.current ? 78 : 16;
+    const minX = isLine ? 68 : 54;
+    const rightPad = isLine ? 62 : 46;
     const clampLabelX = (rawX: number) =>
-      Math.max(54, Math.min(Math.max(54, width - rightSafeMargin - 46), rawX));
+      Math.max(minX, Math.min(Math.max(minX, width - rightSafeMargin - rightPad), rawX));
 
     let highLabel: HighLowLabelState['high'] = null;
     let lowLabel: HighLowLabelState['low'] = null;
 
     try {
-      const highPriceVal = chartTypeRef.current === 'line' ? hl.highBar.close : hl.highBar.high;
+      const highPriceVal = isLine ? hl.highBar.close : hl.highBar.high;
       const highX = chart.timeScale().timeToCoordinate(hl.highBar.time as UTCTimestamp);
       const highY = activeSeries.priceToCoordinate(highPriceVal);
       if (highX !== null && highY !== null && Number.isFinite(highX) && Number.isFinite(highY)) {
         highLabel = {
           x: clampLabelX(highX),
           y: Math.max(18, Math.min(height - 40, highY - 12)),
-          text: `최고 ${formatPrice(symbol, highPriceVal)}`,
+          text: `${isLine ? '종가 최고' : '최고'} ${formatPrice(symbol, highPriceVal)}`,
         };
       }
 
-      const lowPriceVal = chartTypeRef.current === 'line' ? hl.lowBar.close : hl.lowBar.low;
+      const lowPriceVal = isLine ? hl.lowBar.close : hl.lowBar.low;
       const lowX = chart.timeScale().timeToCoordinate(hl.lowBar.time as UTCTimestamp);
       const lowY = activeSeries.priceToCoordinate(lowPriceVal);
       if (lowX !== null && lowY !== null && Number.isFinite(lowX) && Number.isFinite(lowY)) {
-        const bottomCap = chartTypeRef.current === 'candle' ? height - 34 : height - 20;
+        const bottomCap = isLine ? height - 20 : height - 34;
         lowLabel = {
           x: clampLabelX(lowX),
           y: Math.max(36, Math.min(bottomCap, lowY + 6)),
-          text: `최저 ${formatPrice(symbol, lowPriceVal)}`,
+          text: `${isLine ? '종가 최저' : '최저'} ${formatPrice(symbol, lowPriceVal)}`,
         };
       }
     } catch {

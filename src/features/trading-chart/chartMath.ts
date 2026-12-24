@@ -310,19 +310,24 @@ export function computePeriodDelta(
   return { delta, deltaPct, basePrice, direction };
 }
 
+export type HighLowPriceMode = 'candle' | 'line';
+
 export interface VisibleHighLow {
   highBar: CandleBar;
   lowBar: CandleBar;
 }
 
 /**
- * Finds the highest-high and lowest-low bars inside the currently visible time range
+ * Finds the highest and lowest bars inside the currently visible time range
  * (falling back to all loaded candles when no range is provided or matched).
+ * - `candle` mode compares wick extremes (`high` / `low`).
+ * - `line` mode compares plotted curve values (`close` / `close`).
  */
 export function findVisibleHighLow(
   candles: readonly CandleBar[],
   visibleFromTime: number | null,
   visibleToTime: number | null,
+  priceMode: HighLowPriceMode = 'candle',
 ): VisibleHighLow | null {
   if (candles.length === 0) return null;
 
@@ -341,13 +346,25 @@ export function findVisibleHighLow(
   let highBar = target[0];
   let lowBar = target[0];
 
-  for (let i = 1; i < target.length; i += 1) {
-    const bar = target[i];
-    if (bar.high >= highBar.high) {
-      highBar = bar;
+  if (priceMode === 'line') {
+    for (let i = 1; i < target.length; i += 1) {
+      const bar = target[i];
+      if (bar.close >= highBar.close) {
+        highBar = bar;
+      }
+      if (bar.close <= lowBar.close) {
+        lowBar = bar;
+      }
     }
-    if (bar.low <= lowBar.low) {
-      lowBar = bar;
+  } else {
+    for (let i = 1; i < target.length; i += 1) {
+      const bar = target[i];
+      if (bar.high >= highBar.high) {
+        highBar = bar;
+      }
+      if (bar.low <= lowBar.low) {
+        lowBar = bar;
+      }
     }
   }
 

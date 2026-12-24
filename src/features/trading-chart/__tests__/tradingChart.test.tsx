@@ -220,6 +220,30 @@ describe('chartMath pure algorithms', () => {
     expect(formatCompactVolume(842.5)).toBe('842.5');
     expect(formatCompactVolume(undefined)).toBe('-');
   });
+
+  it('selects wick extremes in candle mode and close extremes in line mode in findVisibleHighLow()', () => {
+    const flashWickCandles: CandleBar[] = [
+      { time: 1000, open: 100, high: 104, low: 94, close: 95 },
+      { time: 2000, open: 95, high: 111, low: 95, close: 110 },
+      { time: 3000, open: 110, high: 125, low: 80, close: 102 },
+      { time: 4000, open: 102, high: 105, low: 94, close: 95 },
+    ];
+
+    const candleHL = findVisibleHighLow(flashWickCandles, null, null, 'candle');
+    expect(candleHL?.highBar.time).toBe(3000);
+    expect(candleHL?.lowBar.time).toBe(3000);
+
+    const defaultHL = findVisibleHighLow(flashWickCandles, null, null);
+    expect(defaultHL?.highBar.time).toBe(3000);
+    expect(defaultHL?.lowBar.time).toBe(3000);
+
+    const lineHL = findVisibleHighLow(flashWickCandles, null, null, 'line');
+    expect(lineHL?.highBar.time).toBe(2000);
+    expect(lineHL?.highBar.close).toBe(110);
+    // Tied lowest close (95 at time 1000 & 4000) selects the most recent (rightmost) bar
+    expect(lineHL?.lowBar.time).toBe(4000);
+    expect(lineHL?.lowBar.close).toBe(95);
+  });
 });
 
 describe('OrderbookView & SymbolDetailPage (Toss Chart Redesign)', () => {
@@ -581,6 +605,65 @@ describe('OrderbookView & SymbolDetailPage (Toss Chart Redesign)', () => {
       window.ResizeObserver = origResizeObserver;
       HTMLCanvasElement.prototype.getContext = origGetContext;
       window.matchMedia = origMatchMedia;
+    }
+  });
+
+  it('switches high/low callouts between wick extremes (최고/최저) and close extremes (종가 최고/종가 최저)', async () => {
+    const origResizeObserver = window.ResizeObserver;
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    const origRaf = window.requestAnimationFrame;
+
+    window.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({})) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+    window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+      cb(0);
+      return 1;
+    }) as typeof window.requestAnimationFrame;
+
+    const flashWickTransport: FetchTransport = async (input, init) => {
+      const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const parsed = new URL(urlStr, 'http://localhost');
+      if (parsed.pathname === '/api/market/candles') {
+        return new Response(
+          JSON.stringify({
+            symbol: 'BTCUSDT',
+            interval: '15m',
+            candles: [
+              { time: 1700000000, open: 880, high: 885, low: 878, close: 880, volume: 10 },
+              { time: 1700000900, open: 880, high: 901, low: 880, close: 900, volume: 12 },
+              { time: 1700001800, open: 900, high: 905, low: 860, close: 886, volume: 30 },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return mockFetchTransport(input, init);
+    };
+
+    try {
+      setCustomFetchTransport(flashWickTransport);
+      renderSymbolDetail('/markets/BTCUSDT');
+
+      const highCallout = await screen.findByTestId('chart-high-callout');
+      const lowCallout = await screen.findByTestId('chart-low-callout');
+      expect(highCallout).toHaveTextContent('최고 $905.00');
+      expect(lowCallout).toHaveTextContent('최저 $860.00');
+
+      // Switch to Line mode -> switches to close extremes & 종가 최고/종가 최저 labels
+      fireEvent.click(screen.getByTestId('toggle-chart-type'));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('chart-high-callout')).toHaveTextContent('종가 최고 $900.00');
+        expect(screen.getByTestId('chart-low-callout')).toHaveTextContent('종가 최저 $880.00');
+      });
+    } finally {
+      window.ResizeObserver = origResizeObserver;
+      HTMLCanvasElement.prototype.getContext = origGetContext;
+      window.requestAnimationFrame = origRaf;
     }
   });
 });

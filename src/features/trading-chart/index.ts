@@ -19,6 +19,7 @@ export type {
   ComputedOrderbook,
   ComputedOrderbookRow,
   GroupedFillMarker,
+  HighLowPriceMode,
   PeriodDeltaResult,
   PositionedBadge,
   TooltipPlacement,
