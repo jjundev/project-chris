@@ -613,4 +613,59 @@ describe('Phase 3 full routed app integration', () => {
       expect(screen.getByText('실현 순손익')).toBeInTheDocument();
     });
   });
+
+  it('tracks active floating bottom nav indicator index, scrolls to top on active re-tap, and hides on sub-pages', async () => {
+    setMockSession({
+      role: 'admin',
+      username: 'admin',
+      local: false,
+      csrf: 'admin-csrf',
+    });
+
+    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    Object.defineProperty(window, 'scrollY', { value: 320, writable: true, configurable: true });
+
+    renderRoutedApp(['/home']);
+
+    await waitFor(() => {
+      expect(screen.getByText('실현 순손익')).toBeInTheDocument();
+    });
+
+    const bottomNav = screen.getByRole('navigation', { name: '하단 내비게이션' });
+    const navList = bottomNav.querySelector('.zr-bottom-nav-list');
+    expect(navList).toHaveAttribute('data-active-index', '0');
+    expect(bottomNav.querySelector('.zr-bottom-nav-indicator')).toBeInTheDocument();
+
+    // Re-tap active tab ('홈') while scrolled down -> scrolls to top
+    fireEvent.click(within(bottomNav).getByRole('link', { name: '홈' }));
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+
+    // Switch to '종목' -> index 1
+    fireEvent.click(within(bottomNav).getByRole('link', { name: '종목' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: '종목' })).toBeInTheDocument();
+    });
+    expect(navList).toHaveAttribute('data-active-index', '1');
+
+    // Switch to '기록' -> index 2
+    fireEvent.click(within(bottomNav).getByRole('link', { name: '기록' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: '기록' })).toBeInTheDocument();
+    });
+    expect(navList).toHaveAttribute('data-active-index', '2');
+
+    // Switch to '관리' -> index 3
+    fireEvent.click(within(bottomNav).getByRole('link', { name: '관리' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: '관리' })).toBeInTheDocument();
+    });
+    expect(navList).toHaveAttribute('data-active-index', '3');
+
+    // Drill down to sub-page -> floating bottom nav hides
+    fireEvent.click(screen.getByText('거래소 계정 관리'));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: '거래소 계정 관리' })).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('navigation', { name: '하단 내비게이션' })).not.toBeInTheDocument();
+  });
 });

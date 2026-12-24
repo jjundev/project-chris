@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import {
   resolveRouteTransition,
@@ -92,6 +92,10 @@ export function AppShell() {
   }, [ptrEnabled]);
 
   const isRootTab = ROOT_TAB_PATHS.has(location.pathname);
+  const activeRootTabIndex = Math.max(
+    0,
+    ROOT_TABS.findIndex((tab) => tab.to === location.pathname),
+  );
   const isLive = mode === 'live';
   const liveConnected = !isUsingMockTransport();
   const liveConfig = getLiveConnectionConfig();
@@ -292,18 +296,46 @@ export function AppShell() {
 
       {isRootTab && (
         <nav className="zr-bottom-nav" aria-label="하단 내비게이션">
-          <div className="zr-bottom-nav-list">
-            {ROOT_TABS.map(({ to, label, icon: Icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                onClick={() => triggerFeedback('tap')}
-                className="zr-bottom-nav-item"
-              >
-                <Icon size={22} aria-hidden="true" />
-                <span>{label}</span>
-              </NavLink>
-            ))}
+          <div className="zr-bottom-nav-scrim" aria-hidden="true" />
+          <div className="zr-bottom-nav-dock">
+            <div
+              className="zr-bottom-nav-list"
+              data-active-index={activeRootTabIndex}
+              style={
+                {
+                  '--zr-nav-active-index': activeRootTabIndex,
+                } as CSSProperties
+              }
+            >
+              <span className="zr-bottom-nav-indicator" aria-hidden="true" />
+              {ROOT_TABS.map(({ to, label, icon: Icon }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  onClick={(event) => {
+                    triggerFeedback('tap');
+                    if (
+                      location.pathname === to &&
+                      typeof window !== 'undefined' &&
+                      window.scrollY > 0
+                    ) {
+                      event.preventDefault();
+                      const reducedMotion =
+                        typeof window.matchMedia === 'function' &&
+                        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                      window.scrollTo({
+                        top: 0,
+                        behavior: reducedMotion ? 'auto' : 'smooth',
+                      });
+                    }
+                  }}
+                  className="zr-bottom-nav-item"
+                >
+                  <Icon size={20} aria-hidden="true" />
+                  <span>{label}</span>
+                </NavLink>
+              ))}
+            </div>
           </div>
         </nav>
       )}

@@ -583,13 +583,19 @@
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
-  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
   z-index: 140;
   width: calc(100% - var(--ds-space-8));
   max-width: var(--ds-component-toast-max-width);
   pointer-events: none;
   display: flex;
   justify-content: center;
+}
+
+@media (min-width: 768px) {
+  .ds-toast-region {
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 .ds-toast {
