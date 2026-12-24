@@ -1,0 +1,234 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Maximize2 } from 'lucide-react';
+import type { OrderbookSnapshot } from '@/types/domain';
+import { Badge, Button, NavigatingError } from '@/components/ui';
+import { useScope } from '@/core/scope/ScopeContext';
+import { useMarks } from '@/core/realtime/MarksContext';
+import { subscribeMarketWs } from '@/core/realtime/wsManager';
+import {
+  formatPercent,
+  formatPrice,
+  formatQty,
+  isValidNumeric,
+} from '@/core/math/decimal';
+import { computeOrderbookLevels } from './chartMath';
+import './tradingChart.css';
+
+export interface OrderbookViewProps {
+  symbol: string;
+  compact?: boolean;
+  onOpenFullScreen?: () => void;
+}
+
+interface OrderbookWsData {
+  asks?: [string, string][];
+  bids?: [string, string][];
+}
+
+export function OrderbookView({ symbol, compact = false, onOpenFullScreen }: OrderbookViewProps) {
+  const normalizedSymbol = symbol.trim().toUpperCase();
+  const { api, exchange, mode } = useScope();
+  const { getMark } = useMarks();
+
+  const [snapshot, setSnapshot] = useState<OrderbookSnapshot | null>(null);
+  const [wsStatus, setWsStatus] = useState<'connecting' | 'open' | 'stale' | 'closed'>('connecting');
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const reqSeqRef = useRef(0);
+  const maxLevels = compact ? 10 : 20;
+
+  const fetchSnapshot = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await api.get<OrderbookSnapshot>(
+        `/api/market/orderbook?mode=${mode}&symbol=${encodeURIComponent(normalizedSymbol)}`,
+      );
+      if (seq !== reqSeqRef.current) return;
+      setSnapshot(data);
+    } catch (err) {
+      if (seq !== reqSeqRef.current) return;
+      setError(err instanceof Error ? err.message : '호가 정보를 불러오지 못했어요.');
+    } finally {
+      if (seq === reqSeqRef.current) {
+        setIsLoading(false);
+      }
+    }
+  }, [api, mode, normalizedSymbol]);
+
+  useEffect(() => {
+    void fetchSnapshot();
+  }, [fetchSnapshot]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeMarketWs<OrderbookWsData>(
+      {
+        exchange,
+        mode,
+        symbol: normalizedSymbol,
+        channel: 'orderbook',
+      },
+      {
+        onData: (envelope) => {
+          if (!envelope.data?.asks || !envelope.data?.bids) return;
+          setSnapshot({
+            symbol: normalizedSymbol,
+            exchange_time: envelope.exchange_time,
+            asks: envelope.data.asks,
+            bids: envelope.data.bids,
+          });
+          setError(null);
+        },
+        onStale: () => {
+          setWsStatus('stale');
+        },
+        onStatusChange: (nextStatus) => {
+          setWsStatus(nextStatus);
+        },
+      },
+    );
+
+    return () => {
+      unsubscribe();
+    };
+  }, [exchange, mode, normalizedSymbol]);
+
+  const computed = useMemo(
+    () =>
+      computeOrderbookLevels(snapshot?.asks ?? [], snapshot?.bids ?? [], maxLevels),
+    [snapshot, maxLevels],
+  );
+
+  const liveMark = getMark(normalizedSymbol);
+
+  if (error && !snapshot) {
+    return (
+      <NavigatingError
+        situation="호가창 데이터를 불러오지 못했어요."
+        guidance="잠시 후 다시 시도해 주세요."
+        actionLabel="다시 불러오기"
+        onAction={() => void fetchSnapshot()}
+      />
+    );
+  }
+
+  return (
+    <div className="zr-orderbook" aria-label={`${normalizedSymbol} 호가창`}>
+      <div className="zr-orderbook-header">
+        <div className="zr-row">
+          <span className="ds-type-caption1 ds-fg-secondary">
+            매도·매수 상위 {maxLevels}호가
+          </span>
+          {wsStatus === 'stale' && (
+            <Badge tone="warning" size="sm">
+              지연됨
+            </Badge>
+          )}
+          {wsStatus === 'open' && (
+            <Badge tone="success" size="sm">
+              실시간
+            </Badge>
+          )}
+        </div>
+        {onOpenFullScreen && (
+          <Button
+            variant="ghost"
+            size="sm"
+            rightIcon={<Maximize2 size={14} aria-hidden="true" />}
+            onClick={onOpenFullScreen}
+          >
+            전체 화면 ›
+          </Button>
+        )}
+      </div>
+
+      <div className="zr-orderbook-cols" aria-hidden="true">
+        <span>가격 (USDT)</span>
+        <span>수량</span>
+        <span>누적</span>
+      </div>
+
+      {isLoading && !snapshot ? (
+        <div className="zr-stack-sm" aria-busy="true">
+          <div className="zr-orderbook-skeleton" />
+          <div className="zr-orderbook-skeleton" />
+          <div className="zr-orderbook-skeleton" />
+        </div>
+      ) : (
+        <>
+          {/* Asks (Reversed: Highest price top -> Best ask bottom) */}
+          <div className="zr-orderbook-side" role="list" aria-label="매도 호가">
+            {computed.asks.map((row, idx) => (
+              <div
+                key={`ask-${row.price}-${idx}`}
+                className="zr-orderbook-row ds-tabular-nums"
+                role="listitem"
+              >
+                <div
+                  className="zr-orderbook-depth zr-orderbook-depth--ask"
+                  style={{ width: `${row.depthPct.toFixed(1)}%` }}
+                  aria-hidden="true"
+                />
+                <span className="ds-fg-danger" style={{ fontWeight: 600 }}>
+                  {formatPrice(normalizedSymbol, row.price)}
+                </span>
+                <span className="ds-fg-primary">{formatQty(row.quantity, 4)}</span>
+                <span className="ds-fg-secondary">{formatQty(row.cumulative, 4)}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Center Spread & Mark Price */}
+          <div className="zr-orderbook-spread">
+            <div className="zr-row">
+              <span className="ds-type-caption2 ds-fg-tertiary">현재 마크가</span>
+              <span className="ds-type-body2 ds-tabular-nums" style={{ fontWeight: 700 }}>
+                {liveMark && isValidNumeric(liveMark.price)
+                  ? formatPrice(normalizedSymbol, liveMark.price)
+                  : computed.bestAsk
+                    ? formatPrice(normalizedSymbol, computed.bestAsk)
+                    : '-'}
+              </span>
+            </div>
+            <div className="zr-row">
+              <span className="ds-type-caption2 ds-fg-tertiary">스프레드</span>
+              <span className="ds-type-caption1 ds-tabular-nums ds-fg-secondary">
+                {computed.spread !== null
+                  ? `${formatPrice(normalizedSymbol, computed.spread)}${
+                      computed.spreadPct !== null
+                        ? ` (${formatPercent(computed.spreadPct, 3, false)})`
+                        : ''
+                    }`
+                  : '-'}
+              </span>
+            </div>
+          </div>
+
+          {/* Bids (Best bid top -> Lowest price bottom) */}
+          <div className="zr-orderbook-side" role="list" aria-label="매수 호가">
+            {computed.bids.map((row, idx) => (
+              <div
+                key={`bid-${row.price}-${idx}`}
+                className="zr-orderbook-row ds-tabular-nums"
+                role="listitem"
+              >
+                <div
+                  className="zr-orderbook-depth zr-orderbook-depth--bid"
+                  style={{ width: `${row.depthPct.toFixed(1)}%` }}
+                  aria-hidden="true"
+                />
+                <span className="ds-fg-success" style={{ fontWeight: 600 }}>
+                  {formatPrice(normalizedSymbol, row.price)}
+                </span>
+                <span className="ds-fg-primary">{formatQty(row.quantity, 4)}</span>
+                <span className="ds-fg-secondary">{formatQty(row.cumulative, 4)}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

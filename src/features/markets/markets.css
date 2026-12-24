@@ -1,0 +1,230 @@
+/* Markets (S2-1 & S2-1b) — strictly Tier 2 & Tier 3 design-system tokens */
+
+.zr-markets-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+}
+
+.zr-markets-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+  flex-wrap: wrap;
+}
+
+.zr-markets-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  flex-wrap: wrap;
+}
+
+.zr-chip-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: var(--ds-space-0-5) 0;
+}
+
+.zr-chip-row::-webkit-scrollbar {
+  display: none;
+}
+
+.zr-chip {
+  min-height: var(--ds-layout-min-touch-target);
+  padding: 0 var(--ds-space-3);
+  border-radius: var(--ds-radius-full);
+  border: 1px solid var(--ds-color-border-default);
+  background-color: var(--ds-color-bg-subtle);
+  color: var(--ds-color-fg-secondary);
+  font-size: var(--ds-type-caption1-size);
+  font-weight: var(--ds-font-weight-medium);
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-space-1);
+  transition:
+    background-color var(--ds-motion-duration-fast) var(--ds-motion-ease-standard),
+    border-color var(--ds-motion-duration-fast) var(--ds-motion-ease-standard),
+    color var(--ds-motion-duration-fast) var(--ds-motion-ease-standard);
+}
+
+.zr-chip:hover {
+  border-color: var(--ds-color-border-strong);
+  color: var(--ds-color-fg-primary);
+}
+
+.zr-chip--active {
+  background-color: var(--ds-color-bg-brand-subtle);
+  border-color: var(--ds-color-border-focus);
+  color: var(--ds-color-fg-brand);
+  font-weight: var(--ds-font-weight-semibold);
+}
+
+.zr-markets-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+}
+
+.zr-markets-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+  flex-wrap: wrap;
+}
+
+.zr-markets-pill-group {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1-5);
+  flex-wrap: wrap;
+}
+
+.zr-select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.zr-select {
+  min-height: var(--ds-layout-min-touch-target);
+  padding: 0 var(--ds-space-3);
+  border-radius: var(--ds-radius-md);
+  border: 1px solid var(--ds-color-border-default);
+  background-color: var(--ds-color-bg-subtle);
+  color: var(--ds-color-fg-primary);
+  font-size: var(--ds-type-caption1-size);
+  font-weight: var(--ds-font-weight-medium);
+  cursor: pointer;
+}
+
+.zr-select:hover {
+  border-color: var(--ds-color-border-strong);
+}
+
+.zr-info-banner {
+  border-radius: var(--ds-component-card-radius);
+  background-color: var(--ds-color-bg-info-subtle);
+  border: 1px solid var(--ds-color-border-default);
+  padding: var(--ds-component-card-padding-compact);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+}
+
+.zr-markets-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+}
+
+.zr-market-row-shell {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  border-radius: var(--ds-component-list-row-radius);
+  background-color: var(--ds-color-bg-elevated);
+  border: 1px solid var(--ds-color-border-subtle);
+  padding-right: var(--ds-space-1);
+  transition: border-color var(--ds-motion-duration-fast) var(--ds-motion-ease-standard);
+}
+
+.zr-market-row-shell:hover {
+  border-color: var(--ds-color-border-default);
+}
+
+.zr-market-row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.zr-market-list-row {
+  padding-inline: var(--ds-space-2);
+  gap: var(--ds-space-2);
+}
+
+.zr-market-symbol-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  white-space: nowrap;
+}
+
+.zr-market-symbol-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1-5);
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+
+.zr-market-symbol-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zr-icon-action-btn {
+  min-width: var(--ds-layout-min-touch-target);
+  min-height: var(--ds-layout-min-touch-target);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ds-radius-full);
+  color: var(--ds-color-fg-tertiary);
+  flex-shrink: 0;
+  transition:
+    background-color var(--ds-motion-duration-fast) var(--ds-motion-ease-standard),
+    color var(--ds-motion-duration-fast) var(--ds-motion-ease-standard);
+}
+
+.zr-icon-action-btn:hover:not(:disabled) {
+  background-color: var(--ds-color-interactive-ghost-hover);
+  color: var(--ds-color-fg-primary);
+}
+
+.zr-icon-action-btn--starred {
+  color: var(--ds-color-fg-warning);
+}
+
+.zr-icon-action-btn--watched {
+  color: var(--ds-color-fg-brand);
+}
+
+.zr-market-price-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--ds-space-0-5);
+}
+
+.zr-markets-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  flex-wrap: wrap;
+  padding-top: var(--ds-space-2);
+  border-top: 1px solid var(--ds-color-border-subtle);
+}
+
+.zr-markets-pagination-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.zr-markets-skeleton {
+  height: 64px;
+  border-radius: var(--ds-component-list-row-radius);
+  background-color: var(--ds-color-bg-subtle);
+  border: 1px solid var(--ds-color-border-subtle);
+}
