@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   CandlestickChart,
   Circle,
@@ -92,6 +92,13 @@ const CHART_REVEAL_FALLBACK_MS = 920;
 
 type SymbolDetailTab = 'chart' | 'strategy' | 'orderbook' | 'fills';
 
+function parseSymbolDetailTab(raw: string | null): SymbolDetailTab {
+  if (raw === 'strategy' || raw === 'orderbook' || raw === 'fills') {
+    return raw;
+  }
+  return 'chart';
+}
+
 const SYMBOL_TABS: TabItem<SymbolDetailTab>[] = [
   { value: 'chart', label: '차트' },
   { value: 'strategy', label: '전략' },
@@ -182,7 +189,25 @@ export function SymbolDetailPage() {
   const [revealSeq, setRevealSeq] = useState(0);
   const [isRevealing, setIsRevealing] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<SymbolDetailTab>('chart');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = parseSymbolDetailTab(searchParams.get('tab'));
+  const handleChangeTab = useCallback(
+    (nextTab: SymbolDetailTab) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (nextTab === 'chart') {
+            next.delete('tab');
+          } else {
+            next.set('tab', nextTab);
+          }
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
   const [interval, setIntervalState] = useState<CandleInterval>('15m');
   const [fitAllLines, setFitAllLines] = useState(true);
   const [showLineLabels, setShowLineLabels] = useState(true);
@@ -287,7 +312,6 @@ export function SymbolDetailPage() {
   useEffect(() => {
     if (prevSymbolRef.current !== symbol) {
       prevSymbolRef.current = symbol;
-      setActiveTab('chart');
       setIntervalState('15m');
       setCandles([]);
       setOverlayBadges([]);
@@ -1616,7 +1640,7 @@ export function SymbolDetailPage() {
       <Tab
         items={SYMBOL_TABS}
         value={activeTab}
-        onChange={setActiveTab}
+        onChange={handleChangeTab}
         ariaLabel="종목 상세 섹션"
         className="zr-symbol-tabs"
       />

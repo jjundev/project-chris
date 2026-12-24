@@ -70,4 +70,14 @@ describe('routeTransition', () => {
     expect(resolveRouteTransition('/activity/analytics', '/activity/positions', 'PUSH')).toBe('rise');
     expect(resolveRouteTransition('/activity/positions', '/activity/analytics', 'POP')).toBe('pop');
   });
+
+  it('prioritizes POP over depth increase so back-navigation to deeper routes still animates as pop', () => {
+    expect(resolveRouteTransition('/home', '/markets/BTCUSDT', 'POP')).toBe('pop');
+    expect(resolveRouteTransition('/activity', '/markets/BTCUSDT/orderbook', 'POP')).toBe('pop');
+    // Root tab transitions and modal-dismiss still take precedence over generic POP
+    expect(resolveRouteTransition('/settings/accounts/new', '/settings/accounts', 'POP')).toBe(
+      'modal-dismiss',
+    );
+    expect(resolveRouteTransition('/activity', '/home', 'POP')).toBe('tab-right');
+  });
 });

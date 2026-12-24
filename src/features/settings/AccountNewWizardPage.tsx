@@ -16,6 +16,7 @@ import {
   TopBar,
   useToast,
 } from '@/components/ui';
+import { useOptionalNavigationHistory } from '@/app/NavigationHistoryContext';
 import { useAuth } from '@/core/auth/AuthContext';
 import { createScopedApi } from '@/core/network/httpClient';
 import { formatExchangeLabel, useScope } from '@/core/scope/ScopeContext';
@@ -24,6 +25,7 @@ import './settings.css';
 
 export function AccountNewWizardPage() {
   const navigate = useNavigate();
+  const navHistory = useOptionalNavigationHistory();
   const { status, isAdmin } = useAuth();
   const { exchange: currentExchange, mode: currentMode, selectScope, refreshAccounts } = useScope();
   const { showToast } = useToast();
@@ -127,7 +129,11 @@ export function AccountNewWizardPage() {
         message: '새 거래소 계정을 연결했어요.',
         tone: 'success',
       });
-      navigate('/settings/accounts', { replace: true });
+      if (navHistory?.previousPathname === '/settings/accounts') {
+        navigate(-1);
+      } else {
+        navigate('/settings/accounts', { replace: true });
+      }
     } catch (err) {
       setRegisterError(
         err instanceof Error ? err.message : '계정 등록을 완료하지 못했어요.',
@@ -140,7 +146,18 @@ export function AccountNewWizardPage() {
 
   return (
     <div className="zr-settings-page zr-settings-form-narrow">
-      <TopBar title="새 거래소 계정 연결" backTo="/settings/accounts" />
+      <TopBar
+        title="새 거래소 계정 연결"
+        backTo="/settings/accounts"
+        onBack={
+          step === 2
+            ? () => {
+                setRegisterError(null);
+                setStep(1);
+              }
+            : undefined
+        }
+      />
 
       {/* 2-Step Indicator */}
       <div className="zr-wizard-steps" aria-label="계정 연결 단계">

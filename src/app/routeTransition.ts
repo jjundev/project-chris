@@ -97,9 +97,9 @@ export function resolveRouteTransition(
     return next.tabIndex > prev.tabIndex ? 'tab-left' : 'tab-right';
   }
 
+  if (navType === 'POP') return 'pop';
   if (next.depth > prev.depth) return 'push';
   if (next.depth < prev.depth) return 'pop';
-  if (navType === 'POP') return 'pop';
 
   return 'rise';
 }

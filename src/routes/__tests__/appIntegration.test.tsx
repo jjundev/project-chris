@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { ThemeProvider } from '@/app/ThemeProvider';
 import { ToastProvider } from '@/components/ui';
 import { AuthProvider } from '@/core/auth/AuthContext';
@@ -31,6 +31,7 @@ function renderRoutedApp(initialEntries: string[] = ['/home']) {
 describe('Phase 3 full routed app integration', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     resetMockServer();
     setCustomFetchTransport(mockFetchTransport);
   });
@@ -408,5 +409,208 @@ describe('Phase 3 full routed app integration', () => {
     });
 
     expect(container.querySelector('.zr-route-stage')?.getAttribute('data-refresh-epoch')).toBe('1');
+  });
+
+  it('returns to the actual previous route across multi-step (A -> B -> C) and cross-tab flows without history loops', async () => {
+    setMockSession({
+      role: 'admin',
+      username: 'admin',
+      local: false,
+      csrf: 'admin-csrf',
+    });
+
+    function LocationProbe() {
+      const loc = useLocation();
+      const nav = useNavigate();
+      return (
+        <div>
+          <span data-testid="probe-location">{`${loc.pathname}${loc.search}`}</span>
+          <button type="button" data-testid="probe-browser-back" onClick={() => nav(-1)}>
+            browser-back
+          </button>
+        </div>
+      );
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/home']}>
+        <ThemeProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <ScopeProvider>
+                <MarksProvider>
+                  <LocationProbe />
+                  <AppRouter />
+                </MarksProvider>
+              </ScopeProvider>
+            </AuthProvider>
+          </ToastProvider>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+
+    const getLocation = () => screen.getByTestId('probe-location').textContent;
+
+    // 1. Cross-tab: /home -> /markets/BTCUSDT -> TopBar < returns to /home
+    await waitFor(() => {
+      expect(screen.getByText('BTC')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText('BTC'));
+    await waitFor(() => {
+      expect(getLocation()).toBe('/markets/BTCUSDT');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '이전 화면으로 이동' }));
+    await waitFor(() => {
+      expect(getLocation()).toBe('/home');
+    });
+
+    // 2. A -> B -> C + tab preservation + no browser-back loop:
+    // /home -> /markets -> /markets/BTCUSDT (?tab=orderbook) -> /markets/BTCUSDT/orderbook
+    const desktopNav = screen.getByRole('navigation', { name: '주요 메뉴' });
+    fireEvent.click(within(desktopNav).getByRole('link', { name: '종목' }));
+    await waitFor(() => {
+      expect(getLocation()).toBe('/markets');
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('비트코인')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText('비트코인'));
+    await waitFor(() => {
+      expect(getLocation()).toBe('/markets/BTCUSDT');
+    });
+
+    // Switch to '호가' tab -> URL updates with ?tab=orderbook (replace)
+    fireEvent.click(screen.getByRole('tab', { name: '호가' }));
+    await waitFor(() => {
+      expect(getLocation()).toBe('/markets/BTCUSDT?tab=orderbook');
+    });
+
+    // Enter full-screen orderbook -> TopBar < returns to /markets/BTCUSDT?tab=orderbook
+    fireEvent.click(screen.getByRole('button', { name: /전체 화면/ }));
+    await waitFor(() => {
+      expect(getLocation()).toBe('/markets/BTCUSDT/orderbook');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '이전 화면으로 이동' }));
+    await waitFor(() => {
+      expect(getLocation()).toBe('/markets/BTCUSDT?tab=orderbook');
+      expect(screen.getByRole('tab', { name: '호가' })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    // Browser back right after TopBar < must go to /markets (NOT loop back to /orderbook)
+    fireEvent.click(screen.getByTestId('probe-browser-back'));
+    await waitFor(() => {
+      expect(getLocation()).toBe('/markets');
+    });
+
+    // 3. A -> B -> C: /markets -> /markets/BTCUSDT -> /inflection -> < returns to /markets/BTCUSDT -> < returns to /markets
+    fireEvent.click(screen.getByText('비트코인'));
+    await waitFor(() => {
+      expect(getLocation()).toBe('/markets/BTCUSDT');
+    });
+    fireEvent.click(screen.getByRole('button', { name: /변곡점/ }));
+    await waitFor(() => {
+      expect(getLocation()).toBe('/inflection?symbol=BTCUSDT');
+    });
+    fireEvent.click(screen.getByRole('button', { name: '이전 화면으로 이동' }));
+    await waitFor(() => {
+      expect(getLocation()).toBe('/markets/BTCUSDT');
+    });
+    fireEvent.click(screen.getByRole('button', { name: '이전 화면으로 이동' }));
+    await waitFor(() => {
+      expect(getLocation()).toBe('/markets');
+    });
+
+    // 4. A -> B -> C: /activity -> /activity/analytics -> /activity/positions -> < returns to /activity/analytics -> < returns to /activity
+    fireEvent.click(within(desktopNav).getByRole('link', { name: '기록' }));
+    await waitFor(() => {
+      expect(getLocation()).toBe('/activity');
+    });
+    fireEvent.click(screen.getByText('성과 애널리틱스'));
+    await waitFor(() => {
+      expect(getLocation()).toBe('/activity/analytics');
+    });
+    await waitFor(() => {
+      expect(screen.getByText('BTC')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText('BTC'));
+    await waitFor(() => {
+      expect(getLocation()).toBe('/activity/positions?symbol=BTCUSDT');
+    });
+    fireEvent.click(screen.getByRole('button', { name: '이전 화면으로 이동' }));
+    await waitFor(() => {
+      expect(getLocation()).toBe('/activity/analytics');
+    });
+    fireEvent.click(screen.getByRole('button', { name: '이전 화면으로 이동' }));
+    await waitFor(() => {
+      expect(getLocation()).toBe('/activity');
+    });
+  });
+
+  it('falls back to backTo when deep-linked directly to a sub-page with no prior history', async () => {
+    setMockSession({
+      role: 'admin',
+      username: 'admin',
+      local: false,
+      csrf: 'admin-csrf',
+    });
+
+    renderRoutedApp(['/activity/positions?symbol=BTCUSDT']);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: '방향별 포지션 이력' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '이전 화면으로 이동' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: '기록' })).toBeInTheDocument();
+    });
+  });
+
+  it('returns to caller from /settings/accounts/new opened via ScopeSheet and steps back from Step 2 to Step 1', async () => {
+    setMockSession({
+      role: 'admin',
+      username: 'admin',
+      local: false,
+      csrf: 'admin-csrf',
+    });
+
+    renderRoutedApp(['/home']);
+    await waitFor(() => {
+      expect(screen.getByText('실현 순손익')).toBeInTheDocument();
+    });
+
+    // Open ScopeSheet -> click '새 거래소 연결하기'
+    fireEvent.click(screen.getByRole('button', { name: /현재 계좌 범위/ }));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /새 거래소 연결하기/ }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: '새 거래소 계정 연결' })).toBeInTheDocument();
+    });
+
+    // Probe to enter Step 2
+    fireEvent.change(screen.getByLabelText('API Key'), { target: { value: 'test-api-key' } });
+    fireEvent.change(screen.getByLabelText('API Secret'), { target: { value: 'test-api-secret' } });
+    fireEvent.click(screen.getByRole('button', { name: '연결 검증하기' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('거래소 연결이 확인됐어요')).toBeInTheDocument();
+    });
+
+    // TopBar < on Step 2 returns to Step 1 (keeps wizard open)
+    fireEvent.click(screen.getByRole('button', { name: '이전 화면으로 이동' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: '연결 검증하기' })).toBeInTheDocument();
+    });
+
+    // TopBar < on Step 1 exits wizard back to /home
+    fireEvent.click(screen.getByRole('button', { name: '이전 화면으로 이동' }));
+    await waitFor(() => {
+      expect(screen.getByText('실현 순손익')).toBeInTheDocument();
+    });
   });
 });

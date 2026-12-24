@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useOptionalNavigationHistory } from '@/app/NavigationHistoryContext';
 
 export interface TopBarProps {
   title: React.ReactNode;
@@ -20,6 +21,7 @@ export function TopBar({
   className = '',
 }: TopBarProps) {
   const navigate = useNavigate();
+  const navHistory = useOptionalNavigationHistory();
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -34,8 +36,12 @@ export function TopBar({
       onBack();
       return;
     }
+    if (navHistory) {
+      navHistory.goBack(backTo);
+      return;
+    }
     if (backTo) {
-      navigate(backTo);
+      navigate(backTo, { replace: true });
       return;
     }
     navigate(-1);

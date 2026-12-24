@@ -16,6 +16,10 @@ export const STORAGE_KEYS = {
     `zr_base_principal_${accountId || 'default'}`,
 } as const;
 
+export const SESSION_STORAGE_KEYS = {
+  NAV_HISTORY: 'zr_nav_history_v1',
+} as const;
+
 const LEGACY_WATCHLIST_KEYS = [
   'zr_watchlist_tickers_v1:binance:demo',
   'zr_watchlist_tickers_v1:binance:live',

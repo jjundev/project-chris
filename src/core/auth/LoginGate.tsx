@@ -128,7 +128,7 @@ export function LoginGate({ targetRole }: LoginGateProps) {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => navigate(isAdminGate ? '/' : '/admin')}
+            onClick={() => navigate(isAdminGate ? '/' : '/admin', { replace: true })}
           >
             {isAdminGate ? '조회 전용 로그인' : '관리자 로그인'}
           </Button>

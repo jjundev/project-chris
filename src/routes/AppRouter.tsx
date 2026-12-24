@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/app/AppShell';
+import { NavigationHistoryProvider } from '@/app/NavigationHistoryContext';
 import { Skeleton, SkeletonCard, SkeletonStatus } from '@/components/ui';
 import { useAuth } from '@/core/auth/AuthContext';
 import { LoginGate } from '@/core/auth/LoginGate';
@@ -101,7 +102,8 @@ function AdminOnlyRoute({
 
 export function AppRouter() {
   return (
-    <Routes>
+    <NavigationHistoryProvider>
+      <Routes>
       {/* S0-1 Auth Gates */}
       <Route path="/" element={<GuestEntryRoute />} />
       <Route path="/admin" element={<AdminEntryRoute />} />
@@ -158,6 +160,7 @@ export function AppRouter() {
 
       {/* Fallback */}
       <Route path="*" element={<Navigate to="/home" replace />} />
-    </Routes>
+      </Routes>
+    </NavigationHistoryProvider>
   );
 }
