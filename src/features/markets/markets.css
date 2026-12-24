@@ -191,6 +191,36 @@
   gap: var(--ds-space-0-5);
 }
 
+.zr-market-price-value {
+  font-weight: var(--ds-font-weight-semibold);
+}
+
+.zr-market-price-skeleton {
+  display: inline-block;
+  width: 64px;
+  height: 16px;
+  border-radius: var(--ds-radius-xs);
+  background-color: var(--ds-color-bg-subtle);
+  animation: zr-market-price-pulse 1.2s var(--ds-motion-ease-standard) infinite;
+}
+
+@keyframes zr-market-price-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zr-market-price-skeleton {
+    animation: none;
+    opacity: 0.65;
+  }
+}
+
 .zr-markets-pagination {
   display: flex;
   align-items: center;

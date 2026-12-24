@@ -16,7 +16,7 @@ import {
   InflectionWaveIcon,
   ListRow,
   NavigatingError,
-  PriceFlash,
+  RollingNumber,
   Select,
   type SelectOption,
   SkeletonListRows,
@@ -68,8 +68,93 @@ const SORT_SELECT_OPTIONS: readonly SelectOption<SortOption>[] = [
 const PAGE_SIZE_SELECT_OPTIONS: readonly SelectOption<PageSizeOption>[] = PAGE_SIZE_OPTIONS.map(
   (size) => ({ value: size, label: `${size}개` }),
 );
-const TICKER_POLL_MS = 10_000;
-const MAX_CONCURRENT_TICKERS = 15;
+const TICKER_POLL_MS = 6_000;
+const MAX_VISIBLE_POLL_SYMBOLS = 25;
+const TICKER_CONCURRENCY = 6;
+const VIEWPORT_PREFETCH_MARGIN = '200px 0px';
+
+interface CommittedPriceSnapshot {
+  price: string | null;
+  changePct: string | null;
+}
+
+function buildLatestSnapshotMap(
+  currentMarks: Record<string, { price: string }>,
+  currentTickers: Record<string, TickerSnapshot>,
+): Record<string, CommittedPriceSnapshot> {
+  const result: Record<string, CommittedPriceSnapshot> = {};
+  const symbols = new Set<string>([
+    ...Object.keys(currentMarks),
+    ...Object.keys(currentTickers),
+  ]);
+  for (const rawSym of symbols) {
+    const upper = rawSym.toUpperCase();
+    const mark = currentMarks[upper];
+    const ticker = currentTickers[upper];
+    const price =
+      mark && isValidNumeric(mark.price)
+        ? mark.price
+        : ticker && isValidNumeric(ticker.last_price)
+          ? ticker.last_price
+          : null;
+    const changePct = ticker?.price_change_pct ?? null;
+    if (price !== null || changePct !== null) {
+      result[upper] = { price, changePct };
+    }
+  }
+  return result;
+}
+
+async function fetchTickersWithConcurrency(
+  symbols: string[],
+  concurrency: number,
+  fetcher: (symbol: string) => Promise<TickerSnapshot>,
+  isCancelled: () => boolean,
+  onBatch?: (batch: Record<string, TickerSnapshot>, settledSymbols: string[]) => void,
+  flushSize = concurrency,
+): Promise<void> {
+  if (symbols.length === 0) return;
+  let cursor = 0;
+  let pendingUpdates: Record<string, TickerSnapshot> = {};
+  let pendingSettled: string[] = [];
+
+  const flush = () => {
+    if (pendingSettled.length === 0 || isCancelled()) return;
+    const batch = pendingUpdates;
+    const settled = pendingSettled;
+    pendingUpdates = {};
+    pendingSettled = [];
+    onBatch?.(batch, settled);
+  };
+
+  const workerCount = Math.min(concurrency, symbols.length);
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (!isCancelled()) {
+      const idx = cursor++;
+      if (idx >= symbols.length) break;
+      const sym = symbols[idx];
+      try {
+        const snapshot = await fetcher(sym);
+        if (!isCancelled()) {
+          if (snapshot?.symbol) {
+            pendingUpdates[snapshot.symbol.toUpperCase()] = snapshot;
+          }
+          pendingSettled.push(sym);
+        }
+      } catch {
+        if (!isCancelled()) {
+          pendingSettled.push(sym);
+        }
+      }
+      if (pendingSettled.length >= flushSize) {
+        flush();
+      }
+    }
+  });
+
+  await Promise.all(workers);
+  flush();
+}
 
 interface ResolvedMarketRow {
   symbol: string;
@@ -102,6 +187,13 @@ export function MarketsPage() {
     readGlobalWatchlistWithMigration().map((symbol) => ({ symbol, favorite: false })),
   );
   const [tickers, setTickers] = useState<Record<string, TickerSnapshot>>({});
+  const [loadingTickerSymbols, setLoadingTickerSymbols] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [committedPrices, setCommittedPrices] = useState<Record<string, CommittedPriceSnapshot>>(
+    {},
+  );
+  const [inViewportSymbols, setInViewportSymbols] = useState<ReadonlySet<string>>(() => new Set());
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -112,6 +204,24 @@ export function MarketsPage() {
   const [isSubmittingManual, setIsSubmittingManual] = useState(false);
 
   const reqSeqRef = useRef(0);
+  const listContainerRef = useRef<HTMLDivElement | null>(null);
+  const tickersRef = useRef<Record<string, TickerSnapshot>>({});
+  const marksRef = useRef(marks);
+  const attemptedTickersRef = useRef<Set<string>>(new Set());
+  const inFlightInitialRef = useRef<Set<string>>(new Set());
+  const pollSymbolsRef = useRef<string[]>([]);
+  const scopeGenerationRef = useRef(0);
+  const isMountedRef = useRef(true);
+
+  marksRef.current = marks;
+  tickersRef.current = tickers;
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const syncWatchlistStorage = useCallback((items: WatchlistItem[]) => {
     writeJsonStorage(
@@ -176,51 +286,61 @@ export function MarketsPage() {
     setCurrentPage(1);
   }, [activeTab, searchQuery, categoryFilter, sortOption, pageSize]);
 
-  // Visible watchlist symbols for 10s parallel ticker polling (capped at 15)
-  const pollSymbolsKey = useMemo(() => {
-    const syms = watchlist.slice(0, MAX_CONCURRENT_TICKERS).map((w) => w.symbol);
-    return syms.join(',');
-  }, [watchlist]);
-
+  // Clear cached ticker/price snapshots immediately on scope change
   useEffect(() => {
-    if (!pollSymbolsKey) return;
-    const symbolsToPoll = pollSymbolsKey.split(',').filter(Boolean);
-    if (symbolsToPoll.length === 0) return;
+    scopeGenerationRef.current += 1;
+    tickersRef.current = {};
+    attemptedTickersRef.current.clear();
+    inFlightInitialRef.current.clear();
+    setTickers({});
+    setLoadingTickerSymbols(new Set());
+    setCommittedPrices({});
+    setInViewportSymbols(new Set());
+  }, [exchange, mode]);
 
-    let cancelled = false;
-
-    const pollTickers = async () => {
-      const results = await Promise.allSettled(
-        symbolsToPoll.map((sym) =>
-          api.get<TickerSnapshot>(
-            `/api/market/ticker?mode=${mode}&symbol=${encodeURIComponent(sym)}`,
-          ),
-        ),
-      );
-      if (cancelled) return;
-      setTickers((prev) => {
-        let changed = false;
-        const next = { ...prev };
-        for (const res of results) {
-          if (res.status === 'fulfilled' && res.value?.symbol) {
-            next[res.value.symbol.toUpperCase()] = res.value;
+  // Immediate first-paint commit: never wait 6s for initial price or changePct
+  useEffect(() => {
+    const latest = buildLatestSnapshotMap(marks, tickers);
+    setCommittedPrices((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const [sym, snap] of Object.entries(latest)) {
+        const existing = prev[sym];
+        if (!existing) {
+          next[sym] = snap;
+          changed = true;
+        } else {
+          const nextPrice = existing.price ?? snap.price;
+          const nextChangePct = existing.changePct ?? snap.changePct;
+          if (nextPrice !== existing.price || nextChangePct !== existing.changePct) {
+            next[sym] = { price: nextPrice, changePct: nextChangePct };
             changed = true;
           }
         }
-        return changed ? next : prev;
-      });
-    };
+      }
+      return changed ? next : prev;
+    });
+  }, [marks, tickers]);
 
-    void pollTickers();
-    const id = window.setInterval(() => {
-      void pollTickers();
-    }, TICKER_POLL_MS);
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(id);
-    };
-  }, [api, mode, pollSymbolsKey]);
+  const commitLatestPrices = useCallback(() => {
+    const latest = buildLatestSnapshotMap(marksRef.current, tickersRef.current);
+    setCommittedPrices((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const [sym, snap] of Object.entries(latest)) {
+        const existing = prev[sym];
+        if (
+          !existing ||
+          existing.price !== snap.price ||
+          existing.changePct !== snap.changePct
+        ) {
+          next[sym] = snap;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, []);
 
   const instrumentMap = useMemo(() => {
     const map = new Map<string, InstrumentInfo>();
@@ -251,22 +371,6 @@ export function MarketsPage() {
     instruments.length > 0 &&
     tradfiCount === 0;
 
-  const resolvePrice = useCallback(
-    (symbol: string): string | null => {
-      const upper = symbol.toUpperCase();
-      const mark = marks[upper];
-      if (mark && isValidNumeric(mark.price)) {
-        return mark.price;
-      }
-      const ticker = tickers[upper];
-      if (ticker && isValidNumeric(ticker.last_price)) {
-        return ticker.last_price;
-      }
-      return null;
-    },
-    [marks, tickers],
-  );
-
   // Build rows for Watchlist tab
   const watchlistRows = useMemo<ResolvedMarketRow[]>(() => {
     return watchlist
@@ -277,7 +381,7 @@ export function MarketsPage() {
         const category = classifyMarketCategory(
           inst ?? { symbol: sym, base_asset: base, category: undefined },
         );
-        const ticker = tickers[sym];
+        const snap = committedPrices[sym];
         return {
           symbol: sym,
           base_asset: base,
@@ -285,8 +389,8 @@ export function MarketsPage() {
           subtitle: getMarketSubtitle(sym, base),
           watched: true,
           favorite: item.favorite,
-          price: resolvePrice(sym),
-          changePct: ticker?.price_change_pct ?? null,
+          price: snap?.price ?? null,
+          changePct: snap?.changePct ?? null,
           originalIndex: idx,
         };
       })
@@ -295,7 +399,7 @@ export function MarketsPage() {
         if (a.favorite !== b.favorite) return a.favorite ? -1 : 1;
         return a.originalIndex - b.originalIndex;
       });
-  }, [watchlist, instrumentMap, tickers, resolvePrice, searchQuery]);
+  }, [watchlist, instrumentMap, committedPrices, searchQuery]);
 
   // Build filtered & sorted rows for All Markets tab
   const allFilteredRows = useMemo<ResolvedMarketRow[]>(() => {
@@ -311,7 +415,7 @@ export function MarketsPage() {
         return;
       }
       const watchEntry = watchlistMap.get(sym);
-      const ticker = tickers[sym];
+      const snap = committedPrices[sym];
       list.push({
         symbol: sym,
         base_asset: base,
@@ -319,8 +423,8 @@ export function MarketsPage() {
         subtitle: getMarketSubtitle(sym, base),
         watched: Boolean(watchEntry),
         favorite: Boolean(watchEntry?.favorite),
-        price: resolvePrice(sym),
-        changePct: ticker?.price_change_pct ?? null,
+        price: snap?.price ?? null,
+        changePct: snap?.changePct ?? null,
         originalIndex: idx,
       });
     });
@@ -348,7 +452,7 @@ export function MarketsPage() {
     }
 
     return list;
-  }, [instruments, categoryFilter, searchQuery, watchlistMap, tickers, resolvePrice, sortOption]);
+  }, [instruments, categoryFilter, searchQuery, watchlistMap, committedPrices, sortOption]);
 
   const totalPages = Math.max(1, Math.ceil(allFilteredRows.length / pageSize));
   const safePage = Math.min(currentPage, totalPages);
@@ -358,6 +462,188 @@ export function MarketsPage() {
     const start = (safePage - 1) * pageSize;
     return allFilteredRows.slice(start, start + pageSize);
   }, [activeTab, watchlistRows, allFilteredRows, safePage, pageSize]);
+
+  const visibleRowSymbolsKey = useMemo(
+    () => visibleRows.map((row) => row.symbol).join(','),
+    [visibleRows],
+  );
+
+  // Track viewport-visible rows (+200px margin) for bounded ticker polling
+  useEffect(() => {
+    if (isLoading || typeof IntersectionObserver === 'undefined') {
+      setInViewportSymbols((prev) => (prev.size > 0 ? new Set() : prev));
+      return;
+    }
+    const container = listContainerRef.current;
+    if (!container) return;
+
+    const nodes = container.querySelectorAll<HTMLElement>('[data-symbol]');
+    if (nodes.length === 0) return;
+
+    const visibleSet = new Set<string>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        let changed = false;
+        for (const entry of entries) {
+          const sym = (entry.target as HTMLElement).dataset.symbol;
+          if (!sym) continue;
+          if (entry.isIntersecting) {
+            if (!visibleSet.has(sym)) {
+              visibleSet.add(sym);
+              changed = true;
+            }
+          } else if (visibleSet.has(sym)) {
+            visibleSet.delete(sym);
+            changed = true;
+          }
+        }
+        if (changed) {
+          setInViewportSymbols(new Set(visibleSet));
+        }
+      },
+      { rootMargin: VIEWPORT_PREFETCH_MARGIN },
+    );
+
+    nodes.forEach((node) => observer.observe(node));
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [isLoading, visibleRowSymbolsKey]);
+
+  const pollSymbols = useMemo(() => {
+    if (isLoading || visibleRows.length === 0) return [];
+    if (visibleRows.length <= MAX_VISIBLE_POLL_SYMBOLS) {
+      return visibleRows.map((row) => row.symbol);
+    }
+    const intersecting = visibleRows.filter((row) => inViewportSymbols.has(row.symbol));
+    const targetRows = intersecting.length > 0 ? intersecting : visibleRows;
+    return targetRows.slice(0, MAX_VISIBLE_POLL_SYMBOLS).map((row) => row.symbol);
+  }, [isLoading, visibleRows, inViewportSymbols]);
+
+  const pollSymbolsKey = useMemo(() => pollSymbols.join(','), [pollSymbols]);
+
+  useEffect(() => {
+    pollSymbolsRef.current = pollSymbols;
+  }, [pollSymbols]);
+
+  const fetchTickerBatch = useCallback(
+    async (
+      symbols: string[],
+      options: { markInitialLoading: boolean; isCancelled: () => boolean },
+    ) => {
+      if (symbols.length === 0 || options.isCancelled()) return;
+
+      if (options.markInitialLoading) {
+        const newlyLoading = symbols.filter(
+          (sym) => !tickersRef.current[sym] && !attemptedTickersRef.current.has(sym),
+        );
+        if (newlyLoading.length > 0) {
+          newlyLoading.forEach((sym) => inFlightInitialRef.current.add(sym));
+          setLoadingTickerSymbols((prev) => {
+            const next = new Set(prev);
+            newlyLoading.forEach((sym) => next.add(sym));
+            return next;
+          });
+        }
+      }
+
+      await fetchTickersWithConcurrency(
+        symbols,
+        TICKER_CONCURRENCY,
+        (sym) =>
+          api.get<TickerSnapshot>(
+            `/api/market/ticker?mode=${mode}&symbol=${encodeURIComponent(sym)}`,
+          ),
+        options.isCancelled,
+        (batch, settledSymbols) => {
+          settledSymbols.forEach((sym) => {
+            attemptedTickersRef.current.add(sym);
+            inFlightInitialRef.current.delete(sym);
+          });
+
+          const batchKeys = Object.keys(batch);
+          if (batchKeys.length > 0) {
+            const nextTickers = { ...tickersRef.current, ...batch };
+            tickersRef.current = nextTickers;
+            setTickers(nextTickers);
+          }
+
+          if (settledSymbols.length > 0) {
+            setLoadingTickerSymbols((prev) => {
+              let changed = false;
+              const next = new Set(prev);
+              for (const sym of settledSymbols) {
+                if (next.delete(sym)) changed = true;
+              }
+              return changed ? next : prev;
+            });
+          }
+        },
+        options.markInitialLoading ? 1 : TICKER_CONCURRENCY,
+      );
+    },
+    [api, mode],
+  );
+
+  // Immediately fetch any visible symbols that do not have a ticker yet.
+  // Never cancel in-flight fetches on scroll/viewport changes; only cancel on scope change or unmount.
+  useEffect(() => {
+    if (!pollSymbolsKey) return;
+    const symbols = pollSymbolsKey.split(',').filter(Boolean);
+    const missing = symbols.filter(
+      (sym) =>
+        !tickersRef.current[sym] &&
+        !attemptedTickersRef.current.has(sym) &&
+        !inFlightInitialRef.current.has(sym),
+    );
+    if (missing.length === 0) return;
+
+    const gen = scopeGenerationRef.current;
+
+    void fetchTickerBatch(missing, {
+      markInitialLoading: true,
+      isCancelled: () => !isMountedRef.current || gen !== scopeGenerationRef.current,
+    });
+  }, [pollSymbolsKey, exchange, mode, fetchTickerBatch]);
+
+  // 6-second periodic refresh + display snapshot commit (paused while tab is hidden)
+  useEffect(() => {
+    let cancelled = false;
+    const gen = scopeGenerationRef.current;
+    const isCancelled = () => cancelled || gen !== scopeGenerationRef.current;
+
+    const runPeriodicRefresh = async () => {
+      if (isCancelled() || document.visibilityState === 'hidden') return;
+      const targets = pollSymbolsRef.current;
+      if (targets.length > 0) {
+        await fetchTickerBatch(targets, {
+          markInitialLoading: false,
+          isCancelled,
+        });
+      }
+      if (!isCancelled()) {
+        commitLatestPrices();
+      }
+    };
+
+    const id = window.setInterval(() => {
+      void runPeriodicRefresh();
+    }, TICKER_POLL_MS);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void runPeriodicRefresh();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [exchange, mode, fetchTickerBatch, commitLatestPrices]);
 
   // Admin write actions (optimistic + rollback on error)
   const handleToggleFavorite = async (symbol: string) => {
@@ -699,7 +985,12 @@ export function MarketsPage() {
           }
         />
       ) : (
-        <div className="zr-markets-list" role="list" aria-label="종목 목록">
+        <div
+          ref={listContainerRef}
+          className="zr-markets-list"
+          role="list"
+          aria-label="종목 목록"
+        >
           {visibleRows.map((row) => {
             const changeDec = row.changePct !== null ? toDec(row.changePct) : null;
             const changeClass =
@@ -708,9 +999,16 @@ export function MarketsPage() {
                 : changeDec && changeDec.lt(0)
                   ? 'ds-fg-danger'
                   : 'ds-fg-tertiary';
+            const isInitialTickerLoading =
+              row.price === null && loadingTickerSymbols.has(row.symbol);
 
             return (
-              <div key={row.symbol} className="zr-market-row-shell" role="listitem">
+              <div
+                key={row.symbol}
+                data-symbol={row.symbol}
+                className="zr-market-row-shell"
+                role="listitem"
+              >
                 {isAdmin && (
                   <button
                     type="button"
@@ -755,11 +1053,19 @@ export function MarketsPage() {
                     }
                     right={
                       <div className="zr-market-price-col">
-                        <PriceFlash numericValue={row.price} resetKey={`${exchange}:${mode}:${row.symbol}`}>
-                          <span className="ds-type-body2 ds-tabular-nums" style={{ fontWeight: 600 }}>
-                            {row.price !== null ? formatPrice(row.symbol, row.price) : '-'}
+                        {isInitialTickerLoading ? (
+                          <span className="zr-market-price-skeleton" aria-hidden="true" />
+                        ) : row.price !== null ? (
+                          <RollingNumber
+                            value={formatPrice(row.symbol, row.price)}
+                            resetKey={`${exchange}:${mode}:${row.symbol}`}
+                            className="ds-type-body2 zr-market-price-value"
+                          />
+                        ) : (
+                          <span className="ds-type-body2 ds-tabular-nums zr-market-price-value">
+                            -
                           </span>
-                        </PriceFlash>
+                        )}
                         {row.changePct !== null && (
                           <span className={`ds-type-caption2 ds-tabular-nums ${changeClass}`}>
                             {formatPercent(row.changePct)}
