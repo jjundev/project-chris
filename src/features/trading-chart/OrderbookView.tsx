@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Maximize2 } from 'lucide-react';
 import type { OrderbookSnapshot } from '@/types/domain';
-import { Badge, Button, NavigatingError, Skeleton, SkeletonStatus } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  NavigatingError,
+  PriceFlash,
+  Skeleton,
+  SkeletonStatus,
+} from '@/components/ui';
 import { useScope } from '@/core/scope/ScopeContext';
 import { useMarks } from '@/core/realtime/MarksContext';
 import { subscribeMarketWs } from '@/core/realtime/wsManager';
@@ -168,7 +175,7 @@ export function OrderbookView({ symbol, compact = false, onOpenFullScreen }: Ord
           <div className="zr-orderbook-side" role="list" aria-label="매도 호가">
             {computed.asks.map((row, idx) => (
               <div
-                key={`ask-${row.price}-${idx}`}
+                key={`ask-${idx}`}
                 className="zr-orderbook-row ds-tabular-nums"
                 role="listitem"
               >
@@ -179,12 +186,22 @@ export function OrderbookView({ symbol, compact = false, onOpenFullScreen }: Ord
                   }}
                   aria-hidden="true"
                 />
-                <span className="zr-orderbook-col-price ds-fg-danger" style={{ fontWeight: 600 }}>
-                  {formatPrice(normalizedSymbol, row.price)}
-                </span>
-                <span className="zr-orderbook-col-qty ds-fg-primary">
-                  {formatQty(row.quantity, 4)}
-                </span>
+                <PriceFlash
+                  numericValue={row.price}
+                  resetKey={`${normalizedSymbol}:ask-p:${idx}`}
+                  className="zr-orderbook-col-price"
+                >
+                  <span className="ds-fg-danger" style={{ fontWeight: 600 }}>
+                    {formatPrice(normalizedSymbol, row.price)}
+                  </span>
+                </PriceFlash>
+                <PriceFlash
+                  numericValue={row.quantity}
+                  resetKey={`${normalizedSymbol}:ask-q:${idx}`}
+                  className="zr-orderbook-col-qty"
+                >
+                  <span className="ds-fg-primary">{formatQty(row.quantity, 4)}</span>
+                </PriceFlash>
                 <span className="zr-orderbook-col-cum ds-fg-secondary">
                   {formatQty(row.cumulative, 4)}
                 </span>
@@ -196,13 +213,22 @@ export function OrderbookView({ symbol, compact = false, onOpenFullScreen }: Ord
           <div className="zr-orderbook-spread">
             <div className="zr-row">
               <span className="ds-type-caption2 ds-fg-tertiary">현재 마크가</span>
-              <span className="ds-type-body2 ds-tabular-nums" style={{ fontWeight: 700 }}>
-                {liveMark && isValidNumeric(liveMark.price)
-                  ? formatPrice(normalizedSymbol, liveMark.price)
-                  : computed.bestAsk
-                    ? formatPrice(normalizedSymbol, computed.bestAsk)
-                    : '-'}
-              </span>
+              <PriceFlash
+                numericValue={
+                  liveMark && isValidNumeric(liveMark.price)
+                    ? liveMark.price
+                    : computed.bestAsk
+                }
+                resetKey={`${normalizedSymbol}:mark`}
+              >
+                <span className="ds-type-body2 ds-tabular-nums" style={{ fontWeight: 700 }}>
+                  {liveMark && isValidNumeric(liveMark.price)
+                    ? formatPrice(normalizedSymbol, liveMark.price)
+                    : computed.bestAsk
+                      ? formatPrice(normalizedSymbol, computed.bestAsk)
+                      : '-'}
+                </span>
+              </PriceFlash>
             </div>
             <div className="zr-row">
               <span className="ds-type-caption2 ds-fg-tertiary">스프레드</span>
@@ -222,7 +248,7 @@ export function OrderbookView({ symbol, compact = false, onOpenFullScreen }: Ord
           <div className="zr-orderbook-side" role="list" aria-label="매수 호가">
             {computed.bids.map((row, idx) => (
               <div
-                key={`bid-${row.price}-${idx}`}
+                key={`bid-${idx}`}
                 className="zr-orderbook-row ds-tabular-nums"
                 role="listitem"
               >
@@ -233,12 +259,22 @@ export function OrderbookView({ symbol, compact = false, onOpenFullScreen }: Ord
                   }}
                   aria-hidden="true"
                 />
-                <span className="zr-orderbook-col-price ds-fg-success" style={{ fontWeight: 600 }}>
-                  {formatPrice(normalizedSymbol, row.price)}
-                </span>
-                <span className="zr-orderbook-col-qty ds-fg-primary">
-                  {formatQty(row.quantity, 4)}
-                </span>
+                <PriceFlash
+                  numericValue={row.price}
+                  resetKey={`${normalizedSymbol}:bid-p:${idx}`}
+                  className="zr-orderbook-col-price"
+                >
+                  <span className="ds-fg-success" style={{ fontWeight: 600 }}>
+                    {formatPrice(normalizedSymbol, row.price)}
+                  </span>
+                </PriceFlash>
+                <PriceFlash
+                  numericValue={row.quantity}
+                  resetKey={`${normalizedSymbol}:bid-q:${idx}`}
+                  className="zr-orderbook-col-qty"
+                >
+                  <span className="ds-fg-primary">{formatQty(row.quantity, 4)}</span>
+                </PriceFlash>
                 <span className="zr-orderbook-col-cum ds-fg-secondary">
                   {formatQty(row.cumulative, 4)}
                 </span>

@@ -358,7 +358,12 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  animation: ds-fade-in var(--ds-motion-duration-fast) var(--ds-motion-ease-decelerate);
+  animation: ds-fade-in 180ms var(--ds-motion-ease-decelerate);
+}
+
+.ds-overlay-scrim--closing {
+  animation: ds-fade-out 180ms var(--ds-motion-ease-standard) forwards;
+  pointer-events: none;
 }
 
 .ds-sheet {
@@ -374,7 +379,17 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: ds-sheet-up var(--ds-motion-duration-normal) var(--ds-motion-ease-decelerate);
+  transition: transform 180ms var(--ds-motion-ease-decelerate);
+  animation: ds-sheet-up 180ms var(--ds-motion-ease-decelerate);
+}
+
+.ds-sheet--closing {
+  animation: ds-sheet-down 180ms var(--ds-motion-ease-standard) forwards;
+}
+
+.ds-sheet--dragging {
+  animation: none;
+  transition: none;
 }
 
 .ds-sheet-header {
@@ -439,6 +454,15 @@
   }
 }
 
+@keyframes ds-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 @keyframes ds-sheet-up {
   from {
     transform: translateY(24px);
@@ -447,6 +471,39 @@
   to {
     transform: translateY(0);
     opacity: 1;
+  }
+}
+
+@keyframes ds-sheet-down {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@keyframes ds-dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes ds-dialog-out {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
   }
 }
 
@@ -485,7 +542,12 @@
   align-items: center;
   justify-content: center;
   padding: var(--ds-space-5);
-  animation: ds-fade-in var(--ds-motion-duration-fast) var(--ds-motion-ease-decelerate);
+  animation: ds-fade-in 160ms var(--ds-motion-ease-decelerate);
+}
+
+.ds-dialog-scrim--closing {
+  animation: ds-fade-out 160ms var(--ds-motion-ease-standard) forwards;
+  pointer-events: none;
 }
 
 .ds-dialog {
@@ -499,6 +561,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--ds-space-4);
+  animation: ds-dialog-in 160ms var(--ds-motion-ease-decelerate);
+}
+
+.ds-dialog--closing {
+  animation: ds-dialog-out 160ms var(--ds-motion-ease-standard) forwards;
 }
 
 .ds-dialog-actions {
@@ -539,6 +606,49 @@
   font-size: var(--ds-type-body2-size);
   line-height: var(--ds-type-body2-line-height);
   font-weight: var(--ds-font-weight-medium);
+  animation: ds-toast-in 160ms var(--ds-motion-ease-decelerate);
+}
+
+.ds-toast--closing {
+  animation: ds-toast-out 140ms var(--ds-motion-ease-standard) forwards;
+}
+
+.ds-toast--pulse {
+  animation: ds-toast-pulse 220ms var(--ds-motion-ease-standard);
+}
+
+@keyframes ds-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ds-toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@keyframes ds-toast-pulse {
+  0% {
+    box-shadow: var(--ds-elevation-floating), 0 0 0 0 var(--ds-color-border-danger);
+  }
+  50% {
+    box-shadow: var(--ds-elevation-floating), 0 0 0 4px var(--ds-color-border-danger);
+  }
+  100% {
+    box-shadow: var(--ds-elevation-floating), 0 0 0 0 transparent;
+  }
 }
 
 .ds-toast-icon--success {
@@ -605,9 +715,31 @@
 }
 
 .ds-tabs {
+  position: relative;
   display: flex;
   gap: var(--ds-component-tab-gap);
   width: 100%;
+}
+
+.ds-tabs-indicator {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: var(--ds-component-tab-indicator-height);
+  background-color: var(--ds-color-fg-primary);
+  border-radius: var(--ds-radius-full);
+  transform-origin: left center;
+  pointer-events: none;
+  transition: transform 180ms var(--ds-motion-ease-standard);
+}
+
+.ds-tabs--brand .ds-tabs-indicator {
+  background-color: var(--ds-color-fg-brand);
+}
+
+.ds-tabs--sliding .ds-tab[aria-selected='true']::after {
+  display: none;
 }
 
 .ds-tabs--equal .ds-tab {
@@ -884,6 +1016,25 @@
 
 button:active:not(:disabled) > .ds-brand-icon {
   transform: scale(0.9);
+}
+
+.ds-icon-pop {
+  animation: ds-icon-pop 220ms var(--ds-motion-ease-decelerate);
+}
+
+@keyframes ds-icon-pop {
+  0% {
+    transform: scale(1);
+  }
+  42% {
+    transform: scale(1.24);
+  }
+  74% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 /* 16. Custom Responsive Select */
@@ -1259,6 +1410,245 @@ button:active:not(:disabled) > .ds-brand-icon {
   gap: var(--ds-space-1-5);
 }
 
+/* 18. RollingNumber (2-slot directional vertical reel) */
+.ds-rolling-number {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.ds-roll-static {
+  display: inline-block;
+}
+
+.ds-roll-digit {
+  display: inline-block;
+  overflow: hidden;
+  height: 1.15em;
+  line-height: 1.15;
+  vertical-align: bottom;
+}
+
+.ds-roll-track {
+  display: inline-flex;
+  flex-direction: column;
+  height: 2.3em;
+  will-change: transform;
+}
+
+.ds-roll-curr,
+.ds-roll-track--up::before,
+.ds-roll-track--down::after {
+  display: block;
+  height: 1.15em;
+  line-height: 1.15;
+}
+
+.ds-roll-track--up::before {
+  content: attr(data-prev);
+}
+
+.ds-roll-track--down::after {
+  content: attr(data-prev);
+}
+
+.ds-roll-track--up {
+  animation: ds-roll-up 220ms var(--ds-motion-ease-decelerate) forwards;
+}
+
+.ds-roll-track--down {
+  animation: ds-roll-down 220ms var(--ds-motion-ease-decelerate) forwards;
+}
+
+@keyframes ds-roll-up {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-50%);
+  }
+}
+
+@keyframes ds-roll-down {
+  from {
+    transform: translateY(-50%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* 19. PriceFlash (GPU-composited ::before opacity tint) */
+.ds-price-flash {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--ds-radius-xs);
+  isolation: isolate;
+}
+
+.ds-price-flash::before {
+  content: '';
+  position: absolute;
+  inset: -2px -4px;
+  border-radius: var(--ds-radius-xs);
+  pointer-events: none;
+  opacity: 0;
+  z-index: -1;
+}
+
+.ds-price-flash--up::before {
+  background-color: var(--ds-color-bg-success-subtle);
+}
+
+.ds-price-flash--down::before {
+  background-color: var(--ds-color-bg-danger-subtle);
+}
+
+.ds-price-flash--up-a::before,
+.ds-price-flash--down-a::before {
+  animation: ds-flash-fade-a 260ms var(--ds-motion-ease-decelerate);
+}
+
+.ds-price-flash--up-b::before,
+.ds-price-flash--down-b::before {
+  animation: ds-flash-fade-b 260ms var(--ds-motion-ease-decelerate);
+}
+
+@keyframes ds-flash-fade-a {
+  0% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ds-flash-fade-b {
+  0% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* 20. ChartHelperBubble (top-docked overlay + sliding caret & dashed stem) */
+.ds-chart-helper-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ds-chart-helper-stem {
+  position: absolute;
+  top: var(--ds-space-3);
+  bottom: 0;
+  left: 0;
+  width: 0;
+  border-left: 1px dashed var(--ds-color-border-strong);
+  opacity: 0.72;
+  pointer-events: none;
+  transition: transform var(--ds-motion-duration-fast) var(--ds-motion-ease-decelerate);
+}
+
+.ds-chart-helper-dock {
+  position: absolute;
+  top: var(--ds-space-2);
+  left: var(--ds-space-2);
+  right: var(--ds-space-2);
+  pointer-events: none;
+}
+
+.ds-chart-helper-card {
+  position: relative;
+  border-radius: var(--ds-radius-md);
+  background-color: var(--ds-color-bg-elevated);
+  border: 1px solid var(--ds-color-border-default);
+  box-shadow: var(--ds-elevation-floating);
+  padding: var(--ds-space-2) var(--ds-space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1-5);
+  pointer-events: none;
+  animation: ds-helper-enter 160ms var(--ds-motion-ease-decelerate);
+}
+
+@keyframes ds-helper-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ds-chart-helper-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+  min-height: 28px;
+}
+
+.ds-chart-helper-title-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ds-space-1-5);
+  min-width: 0;
+}
+
+.ds-chart-helper-title {
+  font-size: var(--ds-type-caption1-size);
+  line-height: var(--ds-type-caption1-line-height);
+  font-weight: var(--ds-font-weight-semibold);
+  color: var(--ds-color-fg-primary);
+}
+
+.ds-chart-helper-close {
+  pointer-events: auto;
+  min-width: var(--ds-layout-min-touch-target);
+  min-height: var(--ds-layout-min-touch-target);
+  margin: calc(var(--ds-space-2) * -1) calc(var(--ds-space-2) * -1) calc(var(--ds-space-2) * -1) 0;
+  border-radius: var(--ds-radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ds-color-fg-tertiary);
+  flex-shrink: 0;
+  transition:
+    background-color var(--ds-motion-duration-fast) var(--ds-motion-ease-standard),
+    color var(--ds-motion-duration-fast) var(--ds-motion-ease-standard);
+}
+
+.ds-chart-helper-close:hover {
+  background-color: var(--ds-color-interactive-ghost-hover);
+  color: var(--ds-color-fg-primary);
+}
+
+.ds-chart-helper-body {
+  pointer-events: none;
+}
+
+.ds-chart-helper-caret {
+  position: absolute;
+  left: 0;
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  background-color: var(--ds-color-bg-elevated);
+  border-right: 1px solid var(--ds-color-border-default);
+  border-bottom: 1px solid var(--ds-color-border-default);
+  pointer-events: none;
+  transition: transform var(--ds-motion-duration-fast) var(--ds-motion-ease-decelerate);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ds-skeleton::after {
     animation: none;
@@ -1267,7 +1657,29 @@ button:active:not(:disabled) > .ds-brand-icon {
 
   .ds-select-popover,
   .ds-select-chevron,
-  .ds-brand-icon {
+  .ds-brand-icon,
+  .ds-icon-pop,
+  .ds-overlay-scrim,
+  .ds-overlay-scrim--closing,
+  .ds-sheet,
+  .ds-sheet--closing,
+  .ds-dialog-scrim,
+  .ds-dialog-scrim--closing,
+  .ds-dialog,
+  .ds-dialog--closing,
+  .ds-toast,
+  .ds-toast--closing,
+  .ds-toast--pulse,
+  .ds-tabs-indicator,
+  .ds-roll-track--up,
+  .ds-roll-track--down,
+  .ds-price-flash--up-a::before,
+  .ds-price-flash--up-b::before,
+  .ds-price-flash--down-a::before,
+  .ds-price-flash--down-b::before,
+  .ds-chart-helper-card,
+  .ds-chart-helper-stem,
+  .ds-chart-helper-caret {
     animation: none;
     transition: none;
   }

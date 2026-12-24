@@ -1,14 +1,62 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from '@/app/ThemeProvider';
+import { UserPreferencesProvider } from '@/core/preferences/UserPreferencesContext';
 import { ToastProvider } from '@/components/ui';
 import { AuthProvider } from '@/core/auth/AuthContext';
 import { ScopeProvider } from '@/core/scope/ScopeContext';
 import { MarksProvider } from '@/core/realtime/MarksContext';
 import { setCustomFetchTransport, type FetchTransport } from '@/core/network/httpClient';
 import { mockFetchTransport, resetMockServer, setMockSession } from '@/core/network/mockServer';
+import { STORAGE_KEYS } from '@/core/storage/storageKeys';
 import type { CandleBar, FillRecord } from '@/types/domain';
+
+const chartTestBridge: {
+  clickListener: ((param: { time?: number; point?: { x: number; y: number } }) => void) | null;
+  lastCandles: Array<{ time: number }>;
+} = {
+  clickListener: null,
+  lastCandles: [],
+};
+
+vi.mock('lightweight-charts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('lightweight-charts')>();
+  return {
+    ...actual,
+    createChart: vi.fn(() => {
+      const series = {
+        setData: vi.fn((data: Array<{ time: number }>) => {
+          chartTestBridge.lastCandles = data;
+        }),
+        update: vi.fn(),
+        setMarkers: vi.fn(),
+        createPriceLine: vi.fn(() => ({})),
+        removePriceLine: vi.fn(),
+        priceToCoordinate: vi.fn(() => 100),
+        applyOptions: vi.fn(),
+      };
+      return {
+        addCandlestickSeries: vi.fn(() => series),
+        applyOptions: vi.fn(),
+        priceScale: vi.fn(() => ({ applyOptions: vi.fn() })),
+        timeScale: vi.fn(() => ({
+          subscribeVisibleLogicalRangeChange: vi.fn(),
+          unsubscribeVisibleLogicalRangeChange: vi.fn(),
+          timeToCoordinate: vi.fn(() => 180),
+          scrollToRealTime: vi.fn(),
+        })),
+        subscribeClick: vi.fn((cb: typeof chartTestBridge.clickListener) => {
+          chartTestBridge.clickListener = cb;
+        }),
+        unsubscribeClick: vi.fn(() => {
+          chartTestBridge.clickListener = null;
+        }),
+        remove: vi.fn(),
+      };
+    }),
+  };
+});
 import {
   calcDivergencePct,
   computeOrderbookLevels,
@@ -22,21 +70,23 @@ function renderSymbolDetail(initialPath = '/markets/BTCUSDT') {
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
       <ThemeProvider>
-        <ToastProvider>
-          <AuthProvider>
-            <ScopeProvider>
-              <MarksProvider>
-                <Routes>
-                  <Route path="/markets/:symbol" element={<SymbolDetailPage />} />
-                  <Route path="/markets/:symbol/orderbook" element={<div>ORDERBOOK_PAGE</div>} />
-                  <Route path="/settings/strategy" element={<div>STRATEGY_SETTINGS_ROUTE</div>} />
-                  <Route path="/activity/fills" element={<div>FILLS_ROUTE</div>} />
-                  <Route path="/inflection" element={<div>INFLECTION_ROUTE</div>} />
-                </Routes>
-              </MarksProvider>
-            </ScopeProvider>
-          </AuthProvider>
-        </ToastProvider>
+        <UserPreferencesProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <ScopeProvider>
+                <MarksProvider>
+                  <Routes>
+                    <Route path="/markets/:symbol" element={<SymbolDetailPage />} />
+                    <Route path="/markets/:symbol/orderbook" element={<div>ORDERBOOK_PAGE</div>} />
+                    <Route path="/settings/strategy" element={<div>STRATEGY_SETTINGS_ROUTE</div>} />
+                    <Route path="/activity/fills" element={<div>FILLS_ROUTE</div>} />
+                    <Route path="/inflection" element={<div>INFLECTION_ROUTE</div>} />
+                  </Routes>
+                </MarksProvider>
+              </ScopeProvider>
+            </AuthProvider>
+          </ToastProvider>
+        </UserPreferencesProvider>
       </ThemeProvider>
     </MemoryRouter>,
   );
@@ -285,5 +335,77 @@ describe('OrderbookView & SymbolDetailPage (S2-2, S2-2b, S2-3)', () => {
 
     expect(screen.queryByRole('button', { name: /전략 설정 수정하기/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /전략 설정 저장하기/ })).not.toBeInTheDocument();
+  });
+
+  it('opens trading chart helper bubble on candle click when enabled and stays hidden when disabled', async () => {
+    const origResizeObserver = window.ResizeObserver;
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    chartTestBridge.clickListener = null;
+    chartTestBridge.lastCandles = [];
+
+    window.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({})) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+
+    try {
+      setMockSession({
+        role: 'guest',
+        username: 'viewer',
+        local: false,
+        csrf: 'guest-csrf',
+      });
+
+      // 1) Enabled (default): clicking a candle shows helper bubble with OHLC
+      const { unmount } = renderSymbolDetail('/markets/BTCUSDT');
+
+      await waitFor(() => {
+        expect(chartTestBridge.clickListener).not.toBeNull();
+        expect(chartTestBridge.lastCandles.length).toBeGreaterThan(0);
+      });
+
+      const targetTime = chartTestBridge.lastCandles[chartTestBridge.lastCandles.length - 1].time;
+      act(() => {
+        chartTestBridge.clickListener?.({ time: targetTime, point: { x: 180, y: 120 } });
+      });
+
+      const bubble = await screen.findByTestId('trading-chart-helper-bubble');
+      expect(bubble).toHaveTextContent('KST');
+      expect(bubble).toHaveTextContent('종');
+
+      // Closing via close button hides bubble
+      fireEvent.click(screen.getByRole('button', { name: '말풍선 닫기' }));
+      expect(screen.queryByTestId('trading-chart-helper-bubble')).not.toBeInTheDocument();
+
+      unmount();
+
+      // 2) Disabled via preferences: clicking a candle keeps bubble hidden
+      window.localStorage.setItem(
+        STORAGE_KEYS.UI_PREFERENCES,
+        JSON.stringify({ chartHelperEnabled: false }),
+      );
+      chartTestBridge.clickListener = null;
+      chartTestBridge.lastCandles = [];
+
+      renderSymbolDetail('/markets/BTCUSDT');
+      await waitFor(() => {
+        expect(chartTestBridge.clickListener).not.toBeNull();
+        expect(chartTestBridge.lastCandles.length).toBeGreaterThan(0);
+      });
+
+      act(() => {
+        chartTestBridge.clickListener?.({
+          time: chartTestBridge.lastCandles[chartTestBridge.lastCandles.length - 1].time,
+          point: { x: 180, y: 120 },
+        });
+      });
+
+      expect(screen.queryByTestId('trading-chart-helper-bubble')).not.toBeInTheDocument();
+    } finally {
+      window.ResizeObserver = origResizeObserver;
+      HTMLCanvasElement.prototype.getContext = origGetContext;
+    }
   });
 });

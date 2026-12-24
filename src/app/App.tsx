@@ -1,5 +1,6 @@
 import { BrowserRouter } from 'react-router-dom';
 import { ThemeProvider } from './ThemeProvider';
+import { UserPreferencesProvider } from '@/core/preferences/UserPreferencesContext';
 import { ToastProvider } from '@/components/ui';
 import { AuthProvider } from '@/core/auth/AuthContext';
 import { ScopeProvider } from '@/core/scope/ScopeContext';
@@ -10,15 +11,17 @@ export function App() {
   return (
     <BrowserRouter>
       <ThemeProvider>
-        <ToastProvider>
-          <AuthProvider>
-            <ScopeProvider>
-              <MarksProvider>
-                <AppRouter />
-              </MarksProvider>
-            </ScopeProvider>
-          </AuthProvider>
-        </ToastProvider>
+        <UserPreferencesProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <ScopeProvider>
+                <MarksProvider>
+                  <AppRouter />
+                </MarksProvider>
+              </ScopeProvider>
+            </AuthProvider>
+          </ToastProvider>
+        </UserPreferencesProvider>
       </ThemeProvider>
     </BrowserRouter>
   );

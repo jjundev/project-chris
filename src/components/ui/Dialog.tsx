@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './Button';
 
@@ -18,6 +18,19 @@ export interface DialogProps {
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+const DIALOG_EXIT_MS = 160;
+
+function canAnimateDialogExit(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  try {
+    return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
 export function Dialog({
   open,
   onClose,
@@ -34,6 +47,46 @@ export function Dialog({
   const descId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const exitTimerRef = useRef<number | null>(null);
+
+  const [rendered, setRendered] = useState(open);
+  const [closing, setClosing] = useState(false);
+
+  useEffect(() => {
+    if (exitTimerRef.current !== null) {
+      window.clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
+    }
+
+    if (open) {
+      setRendered(true);
+      setClosing(false);
+      return;
+    }
+
+    if (!rendered) return;
+
+    if (!canAnimateDialogExit()) {
+      setClosing(false);
+      setRendered(false);
+      return;
+    }
+
+    setClosing(true);
+    exitTimerRef.current = window.setTimeout(() => {
+      setRendered(false);
+      setClosing(false);
+      exitTimerRef.current = null;
+    }, DIALOG_EXIT_MS);
+  }, [open, rendered]);
+
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current !== null) {
+        window.clearTimeout(exitTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -83,13 +136,13 @@ export function Dialog({
     };
   }, [open, loading, onClose]);
 
-  if (!open) return null;
+  if (!rendered) return null;
 
   return createPortal(
     <div
-      className="ds-dialog-scrim"
+      className={`ds-dialog-scrim ${closing ? 'ds-dialog-scrim--closing' : ''}`.trim()}
       onClick={(e) => {
-        if (!loading && e.target === e.currentTarget) {
+        if (!loading && !closing && e.target === e.currentTarget) {
           onClose();
         }
       }}
@@ -101,7 +154,7 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={descId}
         tabIndex={-1}
-        className="ds-dialog"
+        className={`ds-dialog ${closing ? 'ds-dialog--closing' : ''}`.trim()}
       >
         <div className="zr-stack-sm">
           <h2 id={titleId} className="ds-type-t3">

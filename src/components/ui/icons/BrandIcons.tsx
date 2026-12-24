@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react';
+
 export interface BrandIconProps {
   size?: number;
   className?: string;
@@ -19,6 +21,24 @@ const BASE_SVG_PROPS = {
   strokeLinejoin: 'round' as const,
 };
 
+function useActivationPop(active: boolean): boolean {
+  const prevRef = useRef(active);
+  const [popping, setPopping] = useState(false);
+
+  useEffect(() => {
+    const prev = prevRef.current;
+    prevRef.current = active;
+    if (!prev && active) {
+      setPopping(true);
+      const id = window.setTimeout(() => setPopping(false), 240);
+      return () => window.clearTimeout(id);
+    }
+    return undefined;
+  }, [active]);
+
+  return popping;
+}
+
 /**
  * Soft-corner 5-point brand star for favorites (Markets / SymbolDetail / Inflection).
  */
@@ -28,6 +48,7 @@ export function BrandStarIcon({
   className = '',
   'aria-hidden': ariaHidden = true,
 }: BrandStarIconProps) {
+  const popping = useActivationPop(filled);
   const starPath =
     'M11.15 3.62c.35-.71 1.35-.71 1.7 0l2.14 4.34c.14.28.41.48.72.52l4.79.7c.78.11 1.09 1.07.53 1.62l-3.47 3.38c-.22.22-.33.53-.27.84l.82 4.77c.13.78-.68 1.37-1.38 1l-4.29-2.25a.94.94 0 0 0-.88 0l-4.29 2.25c-.7.37-1.51-.22-1.38-1l.82-4.77a.95.95 0 0 0-.27-.84L2.97 10.8c-.56-.55-.25-1.51.53-1.62l4.79-.7c.31-.04.58-.24.72-.52l2.14-4.34Z';
 
@@ -36,7 +57,14 @@ export function BrandStarIcon({
       width={size}
       height={size}
       {...BASE_SVG_PROPS}
-      className={`ds-brand-icon ${filled ? 'ds-brand-icon--filled' : ''} ${className}`.trim()}
+      className={[
+        'ds-brand-icon',
+        filled ? 'ds-brand-icon--filled' : '',
+        popping ? 'ds-icon-pop' : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       aria-hidden={ariaHidden}
     >
       <path
@@ -58,6 +86,7 @@ export function BrandBookmarkIcon({
   className = '',
   'aria-hidden': ariaHidden = true,
 }: BrandBookmarkIconProps) {
+  const popping = useActivationPop(active);
   const ribbonPath =
     'M6.25 4.75C6.25 3.78 7.03 3 8 3h8c.97 0 1.75.78 1.75 1.75v15.48c0 .65-.72 1.04-1.27.68L12 17.95l-4.48 2.96c-.55.36-1.27-.03-1.27-.68V4.75Z';
 
@@ -66,7 +95,14 @@ export function BrandBookmarkIcon({
       width={size}
       height={size}
       {...BASE_SVG_PROPS}
-      className={`ds-brand-icon ${active ? 'ds-brand-icon--active' : ''} ${className}`.trim()}
+      className={[
+        'ds-brand-icon',
+        active ? 'ds-brand-icon--active' : '',
+        popping ? 'ds-icon-pop' : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       aria-hidden={ariaHidden}
     >
       <path

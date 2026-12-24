@@ -10,6 +10,7 @@ import {
   type ISeriesApi,
   type LineData,
   type LogicalRange,
+  type MouseEventParams,
   type Range,
   type SeriesMarker,
   type Time,
@@ -31,6 +32,7 @@ import {
   BottomSheet,
   BrandStarIcon,
   Button,
+  ChartHelperBubble,
   EmptyState,
   InflectionWaveIcon,
   NavigatingError,
@@ -45,6 +47,8 @@ import {
 import type { BadgeTone } from '@/components/ui';
 import { useTheme, type ResolvedTheme } from '@/app/ThemeProvider';
 import { useScope } from '@/core/scope/ScopeContext';
+import { useUserPreferences } from '@/core/preferences/UserPreferencesContext';
+import { triggerFeedback } from '@/core/feedback/feedback';
 import { isUsingMockTransport } from '@/core/network/httpClient';
 import { subscribeMarketWs } from '@/core/realtime/wsManager';
 import {
@@ -73,6 +77,10 @@ import {
   type PivotWindow,
   type TrendVerdictTone,
 } from './pivotDetector';
+import {
+  buildInflectionPointInspection,
+  clampCaretX,
+} from '@/features/trading-chart/chartHelperMath';
 import './inflection.css';
 
 type ScaleMode = 'wave' | 'pct';
@@ -771,6 +779,62 @@ export function InflectionPage() {
     return map;
   }, [selectedSymbols]);
 
+  const symbolColorVarMap = useMemo(() => {
+    const map = new Map<string, string>();
+    selectedSymbols.forEach((sym, idx) => {
+      map.set(sym, `var(${SERIES_COLOR_TOKENS[idx % SERIES_COLOR_TOKENS.length]})`);
+    });
+    return map;
+  }, [selectedSymbols]);
+
+  // Chart helper speech-bubble inspection state
+  const { prefs } = useUserPreferences();
+  const [inspectedTime, setInspectedTime] = useState<number | null>(null);
+  const [helperCaretX, setHelperCaretX] = useState<number | null>(null);
+  const chartHelperEnabledRef = useRef(prefs.chartHelperEnabled);
+  chartHelperEnabledRef.current = prefs.chartHelperEnabled;
+  const inspectedTimeRef = useRef<number | null>(inspectedTime);
+  inspectedTimeRef.current = inspectedTime;
+
+  useEffect(() => {
+    if (!prefs.chartHelperEnabled) {
+      setInspectedTime(null);
+      setHelperCaretX(null);
+    }
+  }, [prefs.chartHelperEnabled]);
+
+  useEffect(() => {
+    setInspectedTime(null);
+    setHelperCaretX(null);
+  }, [interval]);
+
+  const handleCloseHelperBubble = useCallback(() => {
+    setInspectedTime(null);
+    setHelperCaretX(null);
+  }, []);
+
+  const inflectionInspection = useMemo(() => {
+    if (!prefs.chartHelperEnabled || inspectedTime === null) return null;
+    return buildInflectionPointInspection(
+      inspectedTime,
+      selectedSymbols,
+      primarySymbol,
+      scaleMode,
+      candlesBySymbol,
+      pivotsBySymbol,
+      symbolColorVarMap,
+    );
+  }, [
+    prefs.chartHelperEnabled,
+    inspectedTime,
+    selectedSymbols,
+    primarySymbol,
+    scaleMode,
+    candlesBySymbol,
+    pivotsBySymbol,
+    symbolColorVarMap,
+  ]);
+
   // 1) Mount & clean up lightweight-charts instance (guarded for JSDOM)
   useEffect(() => {
     const container = chartContainerRef.current;
@@ -811,21 +875,82 @@ export function InflectionPage() {
 
     chartRef.current = chart;
 
+    let rafId: number | null = null;
+    const syncHelperCaret = () => {
+      const selTime = inspectedTimeRef.current;
+      if (selTime === null || !chartHelperEnabledRef.current || !chart) return;
+      try {
+        const coord = chart.timeScale().timeToCoordinate(selTime as UTCTimestamp);
+        const width = container.clientWidth || 320;
+        const clamped = clampCaretX(coord, width);
+        if (!clamped.visible) {
+          setInspectedTime(null);
+          setHelperCaretX(null);
+        } else {
+          setHelperCaretX(clamped.clampedX);
+        }
+      } catch {
+        // ignore coordinate sync errors
+      }
+    };
+
     const onVisibleLogicalRangeChange = (range: LogicalRange | null) => {
       if (range && range.from < 20) {
         void handleBackfillRef.current();
       }
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(() => {
+          rafId = null;
+          syncHelperCaret();
+        });
+      }
+    };
+
+    const onChartClick = (param: MouseEventParams) => {
+      if (!chartHelperEnabledRef.current || !chart) return;
+      const clickedTime = typeof param.time === 'number' ? param.time : null;
+      if (clickedTime === null || clickedTime === inspectedTimeRef.current) {
+        setInspectedTime(null);
+        setHelperCaretX(null);
+        return;
+      }
+      let rawX: number | null =
+        param.point && Number.isFinite(param.point.x) ? param.point.x : null;
+      if (rawX === null) {
+        try {
+          rawX = chart.timeScale().timeToCoordinate(clickedTime as UTCTimestamp);
+        } catch {
+          rawX = null;
+        }
+      }
+      const width = container.clientWidth || 320;
+      const clamped = clampCaretX(rawX, width);
+      if (!clamped.visible) {
+        setInspectedTime(null);
+        setHelperCaretX(null);
+        return;
+      }
+      setInspectedTime(clickedTime);
+      setHelperCaretX(clamped.clampedX);
+      triggerFeedback('tap');
     };
 
     try {
       chart.timeScale().subscribeVisibleLogicalRangeChange(onVisibleLogicalRangeChange);
+      if (typeof chart.subscribeClick === 'function') {
+        chart.subscribeClick(onChartClick);
+      }
     } catch {
       // ignore if mocked chart omits subscribeVisibleLogicalRangeChange
     }
 
     return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       try {
         chart?.timeScale().unsubscribeVisibleLogicalRangeChange(onVisibleLogicalRangeChange);
+        if (typeof chart?.unsubscribeClick === 'function') {
+          chart.unsubscribeClick(onChartClick);
+        }
       } catch {
         // ignore cleanup error
       }
@@ -1112,6 +1237,7 @@ export function InflectionPage() {
   );
 
   const handleToggleFavorite = useCallback((symbol: string) => {
+    triggerFeedback('tap');
     setFavorites((prev) =>
       prev.includes(symbol) ? prev.filter((s) => s !== symbol) : [symbol, ...prev],
     );
@@ -1418,6 +1544,61 @@ export function InflectionPage() {
               className="inf-chart-canvas"
               data-testid="inflection-chart-canvas"
             />
+
+            <ChartHelperBubble
+              open={Boolean(inflectionInspection)}
+              caretX={helperCaretX}
+              title={inflectionInspection?.kstLabel ?? ''}
+              badge={
+                <Badge tone="neutral" size="sm">
+                  {scaleMode === 'pct' ? '수익률(%)' : '파형'}
+                </Badge>
+              }
+              onClose={handleCloseHelperBubble}
+              testId="inflection-chart-helper-bubble"
+            >
+              {inflectionInspection && (
+                <div className="inf-helper-rows">
+                  {inflectionInspection.rows.map((row) => (
+                    <div key={row.symbol} className="inf-helper-row ds-tabular-nums">
+                      <span className="inf-helper-row-left">
+                        <span
+                          className="inf-chip-dot"
+                          style={{ backgroundColor: row.colorCss }}
+                          aria-hidden="true"
+                        />
+                        <span className="inf-helper-symbol">
+                          {formatSymbolDisplay(row.symbol)}
+                        </span>
+                        {row.pivot && (
+                          <Badge
+                            tone={row.pivot.type === 'high' ? 'danger' : 'success'}
+                            size="sm"
+                          >
+                            {row.pivot.type === 'high' ? '고점 H' : '저점 L'}
+                          </Badge>
+                        )}
+                      </span>
+                      <span className="inf-helper-row-right">
+                        <span className="inf-helper-val">
+                          {inflectionInspection.scaleMode === 'pct'
+                            ? formatPercent(row.value, 2, true)
+                            : formatPrice(row.symbol, row.rawPrice)}
+                        </span>
+                        {row.pivot && (
+                          <span className="ds-type-caption2 ds-fg-secondary">
+                            피벗 {formatPrice(row.symbol, row.pivot.price)}
+                            {row.pivot.changePctFromPrev !== null
+                              ? ` (${formatPercent(row.pivot.changePctFromPrev, 2, true)})`
+                              : ''}
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </ChartHelperBubble>
           </div>
         </section>
       )}

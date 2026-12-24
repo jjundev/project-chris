@@ -20,6 +20,7 @@ import {
 } from '@/components/ui';
 import { useAuth } from '@/core/auth/AuthContext';
 import { useScope } from '@/core/scope/ScopeContext';
+import { triggerFeedback } from '@/core/feedback/feedback';
 import { ApiError, LiveWriteBlockedError } from '@/core/network/httpClient';
 import { calcNextTrendCloseKst, formatSymbolDisplay } from '@/core/math/decimal';
 import {
@@ -226,6 +227,7 @@ export function BotControlSheet({
   const handleConfirmEmergencyClose = async () => {
     if (!accountId || !isAdmin) return;
     setEmergencyConfirmOpen(false);
+    triggerFeedback('emergency');
     onEmergencyStateChange({
       phase: 'requesting',
       pending: false,
@@ -245,9 +247,11 @@ export function BotControlSheet({
       onEmergencyStateChange(next);
 
       if (next.phase === 'completed' || (next.engaged && next.completed_at && !next.pending)) {
+        triggerFeedback('fill');
         showToast({
           message: '전량 청산이 완료되고 봇이 일시정지되었어요.',
           tone: 'success',
+          silent: true,
         });
         await onActionComplete();
       }

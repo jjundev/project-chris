@@ -1,10 +1,59 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from '@/app/ThemeProvider';
+import { UserPreferencesProvider } from '@/core/preferences/UserPreferencesContext';
 import { ToastProvider } from '@/components/ui';
 import { AuthProvider } from '@/core/auth/AuthContext';
 import { ScopeProvider } from '@/core/scope/ScopeContext';
+
+const inflectionChartBridge: {
+  clickListener: ((param: { time?: number; point?: { x: number; y: number } }) => void) | null;
+  lastCandles: Array<{ time: number }>;
+} = {
+  clickListener: null,
+  lastCandles: [],
+};
+
+vi.mock('lightweight-charts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('lightweight-charts')>();
+  return {
+    ...actual,
+    createChart: vi.fn(() => {
+      const makeSeries = () => ({
+        setData: vi.fn((data: Array<{ time: number }>) => {
+          if (data.length > 0) inflectionChartBridge.lastCandles = data;
+        }),
+        update: vi.fn(),
+        setMarkers: vi.fn(),
+        createPriceLine: vi.fn(() => ({})),
+        removePriceLine: vi.fn(),
+        applyOptions: vi.fn(),
+      });
+      return {
+        addCandlestickSeries: vi.fn(() => makeSeries()),
+        addLineSeries: vi.fn(() => makeSeries()),
+        removeSeries: vi.fn(),
+        applyOptions: vi.fn(),
+        priceScale: vi.fn(() => ({ applyOptions: vi.fn() })),
+        timeScale: vi.fn(() => ({
+          subscribeVisibleLogicalRangeChange: vi.fn(),
+          unsubscribeVisibleLogicalRangeChange: vi.fn(),
+          timeToCoordinate: vi.fn(() => 180),
+          fitContent: vi.fn(),
+          setVisibleLogicalRange: vi.fn(),
+        })),
+        subscribeClick: vi.fn((cb: typeof inflectionChartBridge.clickListener) => {
+          inflectionChartBridge.clickListener = cb;
+        }),
+        unsubscribeClick: vi.fn(() => {
+          inflectionChartBridge.clickListener = null;
+        }),
+        remove: vi.fn(),
+      };
+    }),
+  };
+});
 import {
   setCustomFetchTransport,
   type FetchTransport,
@@ -50,16 +99,18 @@ function renderInflectionPage(initialEntry = '/inflection') {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
       <ThemeProvider>
-        <ToastProvider>
-          <AuthProvider>
-            <ScopeProvider>
-              <Routes>
-                <Route path="/inflection" element={<InflectionPage />} />
-                <Route path="/markets" element={<div>Markets Route</div>} />
-              </Routes>
-            </ScopeProvider>
-          </AuthProvider>
-        </ToastProvider>
+        <UserPreferencesProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <ScopeProvider>
+                <Routes>
+                  <Route path="/inflection" element={<InflectionPage />} />
+                  <Route path="/markets" element={<div>Markets Route</div>} />
+                </Routes>
+              </ScopeProvider>
+            </AuthProvider>
+          </ToastProvider>
+        </UserPreferencesProvider>
       </ThemeProvider>
     </MemoryRouter>,
   );
@@ -485,5 +536,75 @@ describe('InflectionPage component', () => {
     fireEvent.click(filterBtn);
     expect(filterBtn).toHaveAttribute('aria-expanded', 'false');
     expect(body).toHaveAttribute('data-expanded', 'false');
+  });
+
+  it('opens inflection chart helper bubble on click when enabled and stays hidden when disabled', async () => {
+    const origResizeObserver = window.ResizeObserver;
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    const origUserAgent = navigator.userAgent;
+    inflectionChartBridge.clickListener = null;
+    inflectionChartBridge.lastCandles = [];
+
+    Object.defineProperty(navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 Chrome/120.0.0.0',
+    });
+    window.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({})) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+
+    try {
+      const { unmount } = renderInflectionPage('/inflection');
+
+      await waitFor(() => {
+        expect(inflectionChartBridge.clickListener).not.toBeNull();
+        expect(inflectionChartBridge.lastCandles.length).toBeGreaterThan(0);
+      });
+
+      const targetTime =
+        inflectionChartBridge.lastCandles[inflectionChartBridge.lastCandles.length - 1].time;
+      act(() => {
+        inflectionChartBridge.clickListener?.({ time: targetTime, point: { x: 160, y: 110 } });
+      });
+
+      const bubble = await screen.findByTestId('inflection-chart-helper-bubble');
+      expect(bubble).toHaveTextContent('KST');
+      expect(bubble).toHaveTextContent('BTC/USDT');
+
+      unmount();
+
+      // Disabled via preferences
+      window.localStorage.setItem(
+        STORAGE_KEYS.UI_PREFERENCES,
+        JSON.stringify({ chartHelperEnabled: false }),
+      );
+      inflectionChartBridge.clickListener = null;
+      inflectionChartBridge.lastCandles = [];
+
+      renderInflectionPage('/inflection');
+      await waitFor(() => {
+        expect(inflectionChartBridge.clickListener).not.toBeNull();
+        expect(inflectionChartBridge.lastCandles.length).toBeGreaterThan(0);
+      });
+
+      act(() => {
+        inflectionChartBridge.clickListener?.({
+          time: inflectionChartBridge.lastCandles[inflectionChartBridge.lastCandles.length - 1].time,
+          point: { x: 160, y: 110 },
+        });
+      });
+
+      expect(screen.queryByTestId('inflection-chart-helper-bubble')).not.toBeInTheDocument();
+    } finally {
+      Object.defineProperty(navigator, 'userAgent', {
+        configurable: true,
+        value: origUserAgent,
+      });
+      window.ResizeObserver = origResizeObserver;
+      HTMLCanvasElement.prototype.getContext = origGetContext;
+    }
   });
 });

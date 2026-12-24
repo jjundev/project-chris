@@ -19,6 +19,7 @@ import {
 import { formatExchangeLabel, useScope } from '@/core/scope/ScopeContext';
 import { ScopeSheet } from '@/core/scope/ScopeSheet';
 import { useKstClock } from '@/core/realtime/MarksContext';
+import { triggerFeedback } from '@/core/feedback/feedback';
 
 const ROOT_TABS = [
   { to: '/home', label: '홈', icon: Home },
@@ -65,7 +66,10 @@ export function AppShell() {
           <button
             type="button"
             className={`zr-scope-pill ${isLive ? 'zr-scope-pill--live' : ''}`.trim()}
-            onClick={openScopeSheet}
+            onClick={() => {
+              triggerFeedback('tap');
+              openScopeSheet();
+            }}
             aria-label={`현재 계좌 범위: ${scopeLabel}. 눌러서 계좌 변경`}
           >
             {isLive && <span className="zr-live-dot" aria-hidden="true" />}
@@ -78,6 +82,7 @@ export function AppShell() {
               <NavLink
                 key={to}
                 to={to}
+                onClick={() => triggerFeedback('tap')}
                 className={({ isActive }) =>
                   `zr-shell-nav-link ${
                     isActive || (to === '/markets' && location.pathname === '/inflection')
@@ -161,7 +166,9 @@ export function AppShell() {
             </Card>
           </div>
         )}
-        <Outlet />
+        <div key={location.pathname} className="zr-route-stage">
+          <Outlet />
+        </div>
       </main>
 
       {isRootTab && (
@@ -171,6 +178,7 @@ export function AppShell() {
               <NavLink
                 key={to}
                 to={to}
+                onClick={() => triggerFeedback('tap')}
                 className="zr-bottom-nav-item"
               >
                 <Icon size={22} aria-hidden="true" />

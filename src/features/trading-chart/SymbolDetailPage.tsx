@@ -8,6 +8,7 @@ import {
   type IChartApi,
   type IPriceLine,
   type ISeriesApi,
+  type MouseEventParams,
   type SeriesMarker,
   type UTCTimestamp,
 } from 'lightweight-charts';
@@ -31,9 +32,11 @@ import {
   BrandStarIcon,
   Button,
   Card,
+  ChartHelperBubble,
   EmptyState,
   InflectionWaveIcon,
   NavigatingError,
+  RollingNumber,
   Skeleton,
   SkeletonStatus,
   SymbolBadge,
@@ -45,6 +48,8 @@ import { useTheme } from '@/app/ThemeProvider';
 import { useAuth } from '@/core/auth/AuthContext';
 import { useScope } from '@/core/scope/ScopeContext';
 import { useMarks } from '@/core/realtime/MarksContext';
+import { useUserPreferences } from '@/core/preferences/UserPreferencesContext';
+import { triggerFeedback } from '@/core/feedback/feedback';
 import { subscribeMarketWs } from '@/core/realtime/wsManager';
 import {
   calcLegUnrealizedPnl,
@@ -66,6 +71,7 @@ import {
   layoutNonOverlappingBadges,
   resolveChartThemeColors,
 } from './chartMath';
+import { buildTradingCandleInspection, clampCaretX } from './chartHelperMath';
 import { OrderbookView } from './OrderbookView';
 import './tradingChart.css';
 
@@ -126,7 +132,23 @@ export function SymbolDetailPage() {
   const { isAdmin } = useAuth();
   const { api, exchange, mode, activeAccount } = useScope();
   const { getMark, isMarkFresh, upsertLiveMark } = useMarks();
+  const { prefs } = useUserPreferences();
   const { showToast } = useToast();
+
+  // Chart helper speech-bubble inspection state
+  const [inspectedTime, setInspectedTime] = useState<number | null>(null);
+  const [helperCaretX, setHelperCaretX] = useState<number | null>(null);
+  const chartHelperEnabledRef = useRef(prefs.chartHelperEnabled);
+  chartHelperEnabledRef.current = prefs.chartHelperEnabled;
+  const inspectedTimeRef = useRef<number | null>(inspectedTime);
+  inspectedTimeRef.current = inspectedTime;
+
+  useEffect(() => {
+    if (!prefs.chartHelperEnabled) {
+      setInspectedTime(null);
+      setHelperCaretX(null);
+    }
+  }, [prefs.chartHelperEnabled]);
 
   const [interval, setIntervalState] = useState<CandleInterval>('15m');
   const [fitAllLines, setFitAllLines] = useState(true);
@@ -560,15 +582,66 @@ export function SymbolDetailPage() {
     seriesRef.current = series;
 
     let rafId: number | null = null;
+    const syncHelperCaret = () => {
+      const selTime = inspectedTimeRef.current;
+      if (selTime === null || !chartHelperEnabledRef.current) return;
+      try {
+        const coord = chart.timeScale().timeToCoordinate(selTime as UTCTimestamp);
+        const width = container.clientWidth || 320;
+        const clamped = clampCaretX(coord, width);
+        if (!clamped.visible) {
+          setInspectedTime(null);
+          setHelperCaretX(null);
+        } else {
+          setHelperCaretX(clamped.clampedX);
+        }
+      } catch {
+        // ignore coordinate sync errors
+      }
+    };
+
     const scheduleOverlay = () => {
       if (rafId !== null) return;
       rafId = window.requestAnimationFrame(() => {
         rafId = null;
         recomputeOverlay();
+        syncHelperCaret();
       });
     };
 
+    const onChartClick = (param: MouseEventParams) => {
+      if (!chartHelperEnabledRef.current) return;
+      const clickedTime = typeof param.time === 'number' ? param.time : null;
+      if (clickedTime === null || clickedTime === inspectedTimeRef.current) {
+        setInspectedTime(null);
+        setHelperCaretX(null);
+        return;
+      }
+      let rawX: number | null =
+        param.point && Number.isFinite(param.point.x) ? param.point.x : null;
+      if (rawX === null) {
+        try {
+          rawX = chart.timeScale().timeToCoordinate(clickedTime as UTCTimestamp);
+        } catch {
+          rawX = null;
+        }
+      }
+      const width = container.clientWidth || 320;
+      const clamped = clampCaretX(rawX, width);
+      if (!clamped.visible) {
+        setInspectedTime(null);
+        setHelperCaretX(null);
+        return;
+      }
+      setInspectedTime(clickedTime);
+      setHelperCaretX(clamped.clampedX);
+      triggerFeedback('tap');
+    };
+
     chart.timeScale().subscribeVisibleLogicalRangeChange(scheduleOverlay);
+    if (typeof chart.subscribeClick === 'function') {
+      chart.subscribeClick(onChartClick);
+    }
     container.addEventListener('wheel', scheduleOverlay, { passive: true });
     container.addEventListener('pointerup', scheduleOverlay, { passive: true });
     const onPointerMove = (e: PointerEvent) => {
@@ -578,6 +651,13 @@ export function SymbolDetailPage() {
 
     return () => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (typeof chart.unsubscribeClick === 'function') {
+        try {
+          chart.unsubscribeClick(onChartClick);
+        } catch {
+          // ignore
+        }
+      }
       container.removeEventListener('wheel', scheduleOverlay);
       container.removeEventListener('pointerup', scheduleOverlay);
       container.removeEventListener('pointermove', onPointerMove);
@@ -759,6 +839,7 @@ export function SymbolDetailPage() {
 
   const handleToggleFavorite = async () => {
     if (!isAdmin) return;
+    triggerFeedback('tap');
     const prevFav = isFavorite;
     const prevWatched = isInWatchlist;
     const nextFav = !prevFav;
@@ -942,6 +1023,21 @@ export function SymbolDetailPage() {
     return null;
   }, [pairPosition, currentPriceStr, markFresh]);
 
+  const candleInspection = useMemo(() => {
+    if (!prefs.chartHelperEnabled || inspectedTime === null) return null;
+    return buildTradingCandleInspection(inspectedTime, candles, symbolFills, strategyLines);
+  }, [prefs.chartHelperEnabled, inspectedTime, candles, symbolFills, strategyLines]);
+
+  useEffect(() => {
+    setInspectedTime(null);
+    setHelperCaretX(null);
+  }, [symbol, interval]);
+
+  const handleCloseHelperBubble = useCallback(() => {
+    setInspectedTime(null);
+    setHelperCaretX(null);
+  }, []);
+
   return (
     <div
       className={`zr-symbol-page ${showTopBarPrice ? 'zr-symbol-page--price-sticky' : ''}`.trim()}
@@ -994,9 +1090,11 @@ export function SymbolDetailPage() {
       <div className="zr-stack-sm">
         <div ref={heroPriceRef} className="zr-symbol-price-strip">
           <div className="zr-row">
-            <span className="ds-type-t1 ds-tabular-nums">
-              {currentPriceStr ? formatPrice(symbol, currentPriceStr) : '-'}
-            </span>
+            <RollingNumber
+              value={currentPriceStr ? formatPrice(symbol, currentPriceStr) : '-'}
+              resetKey={`${exchange}:${mode}:${symbol}`}
+              className="ds-type-t1"
+            />
             <span className="ds-type-caption1 ds-fg-tertiary">USDT</span>
           </div>
           <Badge tone={markFresh ? 'success' : 'neutral'} size="sm">
@@ -1125,6 +1223,87 @@ export function SymbolDetailPage() {
                 </div>
               ))}
           </div>
+
+          <ChartHelperBubble
+            open={Boolean(candleInspection)}
+            caretX={helperCaretX}
+            title={candleInspection?.kstLabel ?? ''}
+            badge={
+              candleInspection?.changePct !== null && candleInspection?.changePct !== undefined ? (
+                <Badge
+                  tone={candleInspection.changePct >= 0 ? 'success' : 'danger'}
+                  size="sm"
+                  className="ds-tabular-nums"
+                >
+                  {formatPercent(candleInspection.changePct, 2, true)}
+                </Badge>
+              ) : undefined
+            }
+            onClose={handleCloseHelperBubble}
+            testId="trading-chart-helper-bubble"
+          >
+            {candleInspection && (
+              <div className="zr-helper-content">
+                <div className="zr-helper-ohlc ds-tabular-nums">
+                  <span>
+                    <span className="ds-fg-tertiary">시 </span>
+                    {formatPrice(symbol, candleInspection.open)}
+                  </span>
+                  <span>
+                    <span className="ds-fg-tertiary">고 </span>
+                    {formatPrice(symbol, candleInspection.high)}
+                  </span>
+                  <span>
+                    <span className="ds-fg-tertiary">저 </span>
+                    {formatPrice(symbol, candleInspection.low)}
+                  </span>
+                  <span>
+                    <span className="ds-fg-tertiary">종 </span>
+                    {formatPrice(symbol, candleInspection.close)}
+                  </span>
+                </div>
+
+                {candleInspection.fills.length > 0 && (
+                  <div className="zr-helper-fills">
+                    {candleInspection.fills.slice(0, 3).map((fill) => (
+                      <div key={fill.id} className="zr-helper-fill-row ds-tabular-nums">
+                        <Badge
+                          tone={fill.position_side === 'LONG' ? 'success' : 'danger'}
+                          size="sm"
+                        >
+                          {fill.position_side === 'LONG' ? '롱' : '숏'}
+                        </Badge>
+                        <span>
+                          {formatQty(fill.quantity, 4)} @ {formatPrice(symbol, fill.price)}
+                        </span>
+                      </div>
+                    ))}
+                    {candleInspection.fills.length > 3 && (
+                      <span className="ds-type-caption2 ds-fg-tertiary">
+                        외 {candleInspection.fills.length - 3}건
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {candleInspection.nearestLevel && (
+                  <div className="zr-helper-nearest ds-tabular-nums">
+                    <span
+                      className={`zr-strategy-level-dot zr-strategy-level-dot--${candleInspection.nearestLevel.tone}`}
+                      aria-hidden="true"
+                    />
+                    <span className="ds-fg-secondary">{candleInspection.nearestLevel.label}</span>
+                    <span>{formatPrice(symbol, candleInspection.nearestLevel.price)}</span>
+                    <span
+                      className={`zr-strategy-level-div--${candleInspection.nearestLevel.tone}`}
+                    >
+                      ({candleInspection.nearestLevel.divergencePct})
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+          </ChartHelperBubble>
         </div>
       </div>
 

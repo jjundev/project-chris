@@ -281,6 +281,48 @@
   height: 100%;
 }
 
+/* Inflection Chart Helper Bubble inner layout */
+.inf-helper-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+}
+
+.inf-helper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-type-caption1-size);
+  line-height: var(--ds-type-caption1-line-height);
+}
+
+.inf-helper-row-left {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1-5);
+  min-width: 0;
+}
+
+.inf-helper-symbol {
+  font-weight: var(--ds-font-weight-semibold);
+  color: var(--ds-color-fg-primary);
+  white-space: nowrap;
+}
+
+.inf-helper-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.inf-helper-val {
+  font-weight: var(--ds-font-weight-semibold);
+  color: var(--ds-color-fg-primary);
+}
+
 .inf-chart-loading {
   position: absolute;
   inset: 0;

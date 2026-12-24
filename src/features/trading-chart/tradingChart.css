@@ -4,6 +4,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--ds-space-4);
+  min-width: 0;
+  max-width: 100%;
 }
 
 @media (min-width: 768px) {
@@ -152,6 +154,49 @@
   pointer-events: none;
   overflow: hidden;
   z-index: 4;
+}
+
+/* Trading Chart Helper Bubble inner layout */
+.zr-helper-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1-5);
+}
+
+.zr-helper-ohlc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2) var(--ds-space-3);
+  font-size: var(--ds-type-caption1-size);
+  line-height: var(--ds-type-caption1-line-height);
+  color: var(--ds-color-fg-primary);
+  font-weight: var(--ds-font-weight-medium);
+}
+
+.zr-helper-fills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-1-5);
+  padding-top: var(--ds-space-1);
+  border-top: 1px solid var(--ds-color-border-subtle);
+}
+
+.zr-helper-fill-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  font-size: var(--ds-type-caption2-size);
+  color: var(--ds-color-fg-primary);
+}
+
+.zr-helper-nearest {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-1-5);
+  font-size: var(--ds-type-caption2-size);
+  color: var(--ds-color-fg-primary);
 }
 
 .zr-zone-band {
@@ -313,8 +358,9 @@
 }
 
 .zr-action-strip-btn {
+  min-width: 0;
   min-height: var(--ds-layout-min-touch-target);
-  padding: var(--ds-space-2) var(--ds-space-3);
+  padding: var(--ds-space-2);
   border-radius: var(--ds-radius-md);
   background-color: var(--ds-color-bg-elevated);
   border: 1px solid var(--ds-color-border-default);
@@ -325,6 +371,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--ds-space-1-5);
+  white-space: nowrap;
   transition:
     background-color var(--ds-motion-duration-fast) var(--ds-motion-ease-standard),
     border-color var(--ds-motion-duration-fast) var(--ds-motion-ease-standard);

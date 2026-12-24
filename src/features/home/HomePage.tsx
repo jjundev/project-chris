@@ -25,6 +25,8 @@ import {
   EmptyState,
   ListRow,
   NavigatingError,
+  PriceFlash,
+  RollingNumber,
   Skeleton,
   SkeletonCard,
   SkeletonListRows,
@@ -548,12 +550,12 @@ export function HomePage() {
 
               <div className="zr-stack-sm">
                 <div className="zr-home-hero-value">
-                  <span
-                    className={`ds-type-display ds-tabular-nums ${getPnlColorClass(totalNetPnl)}`}
+                  <RollingNumber
+                    value={formatSignedUsdt(totalNetPnl, 2)}
+                    resetKey={`${exchange}:${mode}:${activeAccount?.id ?? 'none'}`}
+                    className={`ds-type-display ${getPnlColorClass(totalNetPnl)}`}
                     data-testid="home-total-net-pnl"
-                  >
-                    {formatSignedUsdt(totalNetPnl, 2)}
-                  </span>
+                  />
                   <span className="zr-home-hero-unit">USDT</span>
                 </div>
 
@@ -655,11 +657,16 @@ export function HomePage() {
                           }
                           right={
                             <div className="zr-home-position-pnl">
-                              <span
-                                className={`zr-home-position-pnl-val ds-tabular-nums ${getPnlColorClass(item.netPnl)}`}
+                              <PriceFlash
+                                numericValue={item.netPnl.toString()}
+                                resetKey={`${activeAccount?.id ?? 'none'}:${item.position.symbol}`}
                               >
-                                {formatSignedUsdt(item.netPnl, 2)}
-                              </span>
+                                <span
+                                  className={`zr-home-position-pnl-val ds-tabular-nums ${getPnlColorClass(item.netPnl)}`}
+                                >
+                                  {formatSignedUsdt(item.netPnl, 2)}
+                                </span>
+                              </PriceFlash>
                               <span className="ds-type-caption2 ds-fg-tertiary">USDT</span>
                             </div>
                           }

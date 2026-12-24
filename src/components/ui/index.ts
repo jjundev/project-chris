@@ -76,3 +76,12 @@ export type {
   BrandIconProps,
   BrandStarIconProps,
 } from './icons/BrandIcons';
+
+export { RollingNumber } from './RollingNumber';
+export type { RollingNumberProps } from './RollingNumber';
+
+export { PriceFlash } from './PriceFlash';
+export type { PriceFlashProps } from './PriceFlash';
+
+export { ChartHelperBubble } from './ChartHelperBubble';
+export type { ChartHelperBubbleProps } from './ChartHelperBubble';

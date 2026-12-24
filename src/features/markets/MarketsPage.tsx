@@ -16,6 +16,7 @@ import {
   InflectionWaveIcon,
   ListRow,
   NavigatingError,
+  PriceFlash,
   Select,
   type SelectOption,
   SkeletonListRows,
@@ -28,6 +29,7 @@ import {
 import { useAuth } from '@/core/auth/AuthContext';
 import { useScope } from '@/core/scope/ScopeContext';
 import { useMarks } from '@/core/realtime/MarksContext';
+import { triggerFeedback } from '@/core/feedback/feedback';
 import { ApiError } from '@/core/network/httpClient';
 import {
   formatPercent,
@@ -360,6 +362,7 @@ export function MarketsPage() {
   // Admin write actions (optimistic + rollback on error)
   const handleToggleFavorite = async (symbol: string) => {
     if (!isAdmin) return;
+    triggerFeedback('tap');
     const upper = symbol.toUpperCase();
     const prevList = watchlist;
     const existing = watchlistMap.get(upper);
@@ -392,6 +395,7 @@ export function MarketsPage() {
 
   const handleToggleWatchlist = async (symbol: string) => {
     if (!isAdmin) return;
+    triggerFeedback('tap');
     const upper = symbol.toUpperCase();
     const prevList = watchlist;
     const isWatched = watchlistMap.has(upper);
@@ -751,9 +755,11 @@ export function MarketsPage() {
                     }
                     right={
                       <div className="zr-market-price-col">
-                        <span className="ds-type-body2 ds-tabular-nums" style={{ fontWeight: 600 }}>
-                          {row.price !== null ? formatPrice(row.symbol, row.price) : '-'}
-                        </span>
+                        <PriceFlash numericValue={row.price} resetKey={`${exchange}:${mode}:${row.symbol}`}>
+                          <span className="ds-type-body2 ds-tabular-nums" style={{ fontWeight: 600 }}>
+                            {row.price !== null ? formatPrice(row.symbol, row.price) : '-'}
+                          </span>
+                        </PriceFlash>
                         {row.changePct !== null && (
                           <span className={`ds-type-caption2 ds-tabular-nums ${changeClass}`}>
                             {formatPercent(row.changePct)}

@@ -454,3 +454,25 @@ button {
   );
   margin-top: auto;
 }
+
+/* Route transition stage (GPU-only fade + 6px rise) */
+.zr-route-stage {
+  animation: zr-route-enter 160ms var(--ds-motion-ease-decelerate);
+}
+
+@keyframes zr-route-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zr-route-stage {
+    animation: none;
+  }
+}

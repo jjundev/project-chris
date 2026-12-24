@@ -1,26 +1,33 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  Activity,
   ArrowLeftRight,
   Bell,
   KeyRound,
   LogOut,
+  MessageSquareText,
   Monitor,
   Moon,
   ShieldCheck,
+  Smartphone,
   Sun,
   User,
+  Volume2,
 } from 'lucide-react';
 import {
   Badge,
   Button,
   Card,
   ListRow,
+  Switch,
   ZoneRecoveryIcon,
 } from '@/components/ui';
 import { useAuth } from '@/core/auth/AuthContext';
 import { formatExchangeLabel, useScope } from '@/core/scope/ScopeContext';
 import { useTheme, type ThemeMode } from '@/app/ThemeProvider';
+import { useUserPreferences } from '@/core/preferences/UserPreferencesContext';
+import { triggerFeedback, unlockFeedbackAudio } from '@/core/feedback/feedback';
 import './settings.css';
 
 const THEME_OPTIONS: Array<{ value: ThemeMode; label: string; icon: typeof Monitor }> = [
@@ -34,7 +41,21 @@ export function SettingsHubPage() {
   const { session, isAdmin, isLocal, logout } = useAuth();
   const { exchange, mode, activeAccount, openScopeSheet } = useScope();
   const { mode: themeMode, setMode: setThemeMode } = useTheme();
+  const { prefs, prefersReducedMotion, hapticsSupported, setPreference } = useUserPreferences();
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const handleThemeChange = (next: ThemeMode) => {
+    setThemeMode(next);
+    triggerFeedback('tap');
+  };
+
+  const handleSoundToggle = (checked: boolean) => {
+    setPreference('soundEnabled', checked);
+    if (checked) {
+      unlockFeedbackAudio();
+      triggerFeedback('confirm', { forceSound: true });
+    }
+  };
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -156,12 +177,116 @@ export function SettingsHubPage() {
                   type="button"
                   className="zr-segmented-btn"
                   aria-pressed={themeMode === value}
-                  onClick={() => setThemeMode(value)}
+                  onClick={() => handleThemeChange(value)}
                 >
                   <Icon size={16} aria-hidden="true" />
                   <span>{label}</span>
                 </button>
               ))}
+            </div>
+          </Card>
+
+          {/* Display & Sensory Preferences Card (local device prefs, Guest + Admin) */}
+          <Card variant="elevated">
+            <div className="zr-stack-sm">
+              <h2 className="zr-section-title">화면·반응 설정</h2>
+              <p className="ds-type-caption1 ds-fg-secondary">
+                이 기기에만 저장되며 로그아웃해도 유지돼요.
+              </p>
+            </div>
+
+            <div className="zr-pref-list">
+              <div className="zr-pref-row">
+                <div className="zr-pref-row-left">
+                  <span className="zr-settings-icon-box" aria-hidden="true">
+                    <MessageSquareText size={18} />
+                  </span>
+                  <div className="zr-pref-row-copy">
+                    <span className="zr-pref-row-title">차트 클릭 헬퍼 말풍선</span>
+                    <span className="zr-pref-row-desc">
+                      캔들·피벗을 누르면 상세 수치를 말풍선으로 보여줘요.
+                    </span>
+                  </div>
+                </div>
+                <Switch
+                  checked={prefs.chartHelperEnabled}
+                  ariaLabel="차트 클릭 헬퍼 말풍선"
+                  onChange={(next) => {
+                    setPreference('chartHelperEnabled', next);
+                    triggerFeedback('tap');
+                  }}
+                />
+              </div>
+
+              <div className="zr-pref-row">
+                <div className="zr-pref-row-left">
+                  <span className="zr-settings-icon-box" aria-hidden="true">
+                    <Activity size={18} />
+                  </span>
+                  <div className="zr-pref-row-copy">
+                    <span className="zr-pref-row-title">실시간 숫자 모션</span>
+                    <span className="zr-pref-row-desc">
+                      대표 손익·가격 롤링과 목록 등락 플래시를 켜요.
+                    </span>
+                    {prefersReducedMotion && (
+                      <span className="zr-pref-row-hint">
+                        기기의 동작 줄이기 설정이 켜져 있어 현재 모션이 비활성화돼 있어요.
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <Switch
+                  checked={prefs.liveNumberMotionEnabled}
+                  ariaLabel="실시간 숫자 모션"
+                  onChange={(next) => {
+                    setPreference('liveNumberMotionEnabled', next);
+                    triggerFeedback('tap');
+                  }}
+                />
+              </div>
+
+              <div className="zr-pref-row">
+                <div className="zr-pref-row-left">
+                  <span className="zr-settings-icon-box" aria-hidden="true">
+                    <Volume2 size={18} />
+                  </span>
+                  <div className="zr-pref-row-copy">
+                    <span className="zr-pref-row-title">효과음</span>
+                    <span className="zr-pref-row-desc">
+                      봇 제어·오류·주요 조작에 부드러운 알림음을 울려요.
+                    </span>
+                  </div>
+                </div>
+                <Switch
+                  checked={prefs.soundEnabled}
+                  ariaLabel="효과음"
+                  onChange={handleSoundToggle}
+                />
+              </div>
+
+              <div className="zr-pref-row">
+                <div className="zr-pref-row-left">
+                  <span className="zr-settings-icon-box" aria-hidden="true">
+                    <Smartphone size={18} />
+                  </span>
+                  <div className="zr-pref-row-copy">
+                    <span className="zr-pref-row-title">진동 (모바일)</span>
+                    <span className="zr-pref-row-desc">
+                      {hapticsSupported
+                        ? '지원 기기에서 조작·경고에 맞춰 짧은 진동을 울려요.'
+                        : '현재 기기에서는 진동을 지원하지 않아요. 긴급·오류 알림은 화면 강조로 대신해요.'}
+                    </span>
+                  </div>
+                </div>
+                <Switch
+                  checked={prefs.hapticsEnabled}
+                  ariaLabel="진동 (모바일)"
+                  onChange={(next) => {
+                    setPreference('hapticsEnabled', next);
+                    if (next) triggerFeedback('tap');
+                  }}
+                />
+              </div>
             </div>
           </Card>
 

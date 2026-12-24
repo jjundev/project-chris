@@ -1,13 +1,14 @@
 import type { ExchangeId, TradingMode } from '@/types/domain';
 import { clearAccountRuntimeSummaries } from '@/core/scope/accountSummaryCache';
 
-// Exact 7 localStorage key patterns from screen_logic_analysis.md §1.2
+// Exact localStorage key patterns from screen_logic_analysis.md §1.2 + global UI preferences
 export const STORAGE_KEYS = {
   SELECTED_EXCHANGE: 'zr_selected_exchange',
   SELECTED_MODE: 'zr_selected_mode',
   WATCHLIST_GLOBAL: 'zr_watchlist_tickers_v1:global',
   INFLECTION_FAVORITES_GLOBAL: 'zr_inflection_favorites_v1:global',
   INFLECTION_SELECTED_GLOBAL: 'zr_inflection_selected_v1:global',
+  UI_PREFERENCES: 'zr_ui_preferences_v1',
   strategyConfig: (exchange: ExchangeId, mode: TradingMode, accountId?: string | null) =>
     `zr_strategy_config_v3:${exchange}:${mode}:${accountId || 'public'}`,
   basePrincipal: (accountId?: string | null) =>

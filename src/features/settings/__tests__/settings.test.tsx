@@ -4,8 +4,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { NotificationStatusCode } from '@/types/domain';
 import { ToastProvider } from '@/components/ui';
 import { ThemeProvider } from '@/app/ThemeProvider';
+import { UserPreferencesProvider } from '@/core/preferences/UserPreferencesContext';
 import { AuthProvider } from '@/core/auth/AuthContext';
 import { ScopeProvider } from '@/core/scope/ScopeContext';
+import { STORAGE_KEYS } from '@/core/storage/storageKeys';
 import { setCustomFetchTransport, type FetchTransport } from '@/core/network/httpClient';
 import { mockFetchTransport, resetMockServer, setMockSession } from '@/core/network/mockServer';
 import {
@@ -25,20 +27,22 @@ function renderSettingsRoute(initialEntries: string[]) {
   return render(
     <MemoryRouter initialEntries={initialEntries}>
       <ThemeProvider>
-        <ToastProvider>
-          <AuthProvider>
-            <ScopeProvider>
-              <Routes>
-                <Route path="/" element={<div data-testid="login-route">로그인</div>} />
-                <Route path="/settings" element={<SettingsHubPage />} />
-                <Route path="/settings/strategy" element={<StrategySettingsPage />} />
-                <Route path="/settings/accounts" element={<AccountsPage />} />
-                <Route path="/settings/accounts/new" element={<AccountNewWizardPage />} />
-                <Route path="/settings/notifications" element={<NotificationsPage />} />
-              </Routes>
-            </ScopeProvider>
-          </AuthProvider>
-        </ToastProvider>
+        <UserPreferencesProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <ScopeProvider>
+                <Routes>
+                  <Route path="/" element={<div data-testid="login-route">로그인</div>} />
+                  <Route path="/settings" element={<SettingsHubPage />} />
+                  <Route path="/settings/strategy" element={<StrategySettingsPage />} />
+                  <Route path="/settings/accounts" element={<AccountsPage />} />
+                  <Route path="/settings/accounts/new" element={<AccountNewWizardPage />} />
+                  <Route path="/settings/notifications" element={<NotificationsPage />} />
+                </Routes>
+              </ScopeProvider>
+            </AuthProvider>
+          </ToastProvider>
+        </UserPreferencesProvider>
       </ThemeProvider>
     </MemoryRouter>,
   );
@@ -119,6 +123,78 @@ describe('Settings feature pages (S4-1 ~ S4-4)', () => {
 
       fireEvent.click(screen.getByRole('button', { name: '시스템' }));
       expect(document.documentElement.getAttribute('data-theme')).toBeNull();
+    });
+
+    it('renders 화면·반응 설정 card for both Guest and Admin, persists toggles, and shows unsupported haptics hint', async () => {
+      const originalVibrate = navigator.vibrate;
+      Object.defineProperty(navigator, 'vibrate', {
+        configurable: true,
+        writable: true,
+        value: undefined,
+      });
+
+      try {
+        setMockSession({
+          role: 'guest',
+          username: 'viewer',
+          local: false,
+          csrf: 'guest-csrf',
+        });
+
+        const { unmount } = renderSettingsRoute(['/settings']);
+
+        await waitFor(() => {
+          expect(screen.getByText('화면·반응 설정')).toBeInTheDocument();
+        });
+
+        // Unsupported haptics hint (e.g. iOS Safari)
+        expect(
+          screen.getByText(/현재 기기에서는 진동을 지원하지 않아요/),
+        ).toBeInTheDocument();
+
+        const helperSwitch = screen.getByRole('switch', { name: '차트 클릭 헬퍼 말풍선' });
+        const soundSwitch = screen.getByRole('switch', { name: '효과음' });
+
+        expect(helperSwitch).toHaveAttribute('aria-checked', 'true');
+        expect(soundSwitch).toHaveAttribute('aria-checked', 'false');
+
+        // Guest can freely toggle local device preferences
+        fireEvent.click(helperSwitch);
+        fireEvent.click(soundSwitch);
+
+        expect(helperSwitch).toHaveAttribute('aria-checked', 'false');
+        expect(soundSwitch).toHaveAttribute('aria-checked', 'true');
+
+        const stored = JSON.parse(
+          window.localStorage.getItem(STORAGE_KEYS.UI_PREFERENCES) ?? '{}',
+        ) as Record<string, boolean>;
+        expect(stored.chartHelperEnabled).toBe(false);
+        expect(stored.soundEnabled).toBe(true);
+
+        unmount();
+
+        // Admin also sees the persisted preferences
+        setMockSession({
+          role: 'admin',
+          username: 'admin',
+          local: false,
+          csrf: 'admin-csrf',
+        });
+
+        renderSettingsRoute(['/settings']);
+        await waitFor(() => {
+          expect(screen.getByText('화면·반응 설정')).toBeInTheDocument();
+        });
+        expect(
+          screen.getByRole('switch', { name: '차트 클릭 헬퍼 말풍선' }),
+        ).toHaveAttribute('aria-checked', 'false');
+      } finally {
+        Object.defineProperty(navigator, 'vibrate', {
+          configurable: true,
+          writable: true,
+          value: originalVibrate,
+        });
+      }
     });
   });
 
