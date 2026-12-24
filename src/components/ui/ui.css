@@ -434,7 +434,12 @@
 .ds-sheet-body {
   flex: 1;
   overflow-y: auto;
+  scrollbar-width: none;
   padding: 0 var(--ds-component-bottom-sheet-padding-x) var(--ds-space-4);
+}
+
+.ds-sheet-body::-webkit-scrollbar {
+  display: none;
 }
 
 .ds-sheet-footer {
@@ -1220,6 +1225,7 @@ button:active:not(:disabled) > .ds-brand-icon {
   z-index: 150;
   max-height: 280px;
   overflow-y: auto;
+  scrollbar-width: none;
   padding: var(--ds-space-1-5);
   border-radius: var(--ds-radius-lg);
   background-color: var(--ds-color-bg-elevated);
@@ -1229,6 +1235,10 @@ button:active:not(:disabled) > .ds-brand-icon {
   flex-direction: column;
   gap: var(--ds-space-0-5);
   animation: ds-select-pop-in var(--ds-motion-duration-fast) var(--ds-motion-ease-decelerate);
+}
+
+.ds-select-popover::-webkit-scrollbar {
+  display: none;
 }
 
 .ds-select-popover--top {

@@ -6,6 +6,7 @@ import {
 } from '@/app/routeTransition';
 import { isPullToRefreshEnabledPath } from '@/app/pullToRefresh';
 import { usePullToRefresh } from '@/app/usePullToRefresh';
+import { OverlayScrollbar } from '@/app/OverlayScrollbar';
 import {
   Activity,
   ChevronDown,
@@ -376,6 +377,7 @@ export function AppShell() {
         </nav>
       )}
 
+      <OverlayScrollbar />
       <ScopeSheet />
       <HelperTourOverlay />
     </div>
