@@ -6,8 +6,6 @@ import {
   ChevronRight,
   Clock,
   Info,
-  Settings2,
-  ShieldAlert,
   SlidersHorizontal,
   Wallet,
 } from 'lucide-react';
@@ -19,12 +17,20 @@ import type {
 } from '@/types/domain';
 import {
   Badge,
+  BotPausedIcon,
+  BotRunningIcon,
   Button,
   Card,
+  EmergencyShieldIcon,
   EmptyState,
   ListRow,
   NavigatingError,
+  Skeleton,
+  SkeletonCard,
+  SkeletonListRows,
+  SkeletonStatus,
   SymbolBadge,
+  ZoneRecoveryIcon,
   useToast,
 } from '@/components/ui';
 import { useAuth } from '@/core/auth/AuthContext';
@@ -268,15 +274,51 @@ export function HomePage() {
     [reconciliation],
   );
 
+  const renderHomeSkeleton = (label: string) => (
+    <div className="zr-home">
+      <SkeletonStatus label={label}>
+        <Skeleton height={72} radius="lg" />
+        <div className="zr-home-grid">
+          <div className="zr-home-col">
+            <SkeletonCard>
+              <div className="zr-row-between">
+                <Skeleton width={140} height={16} />
+                <Skeleton width={48} height={16} />
+              </div>
+              <Skeleton width={210} height={36} radius="sm" />
+              <div className="zr-home-metrics">
+                <div className="zr-home-metric">
+                  <Skeleton width={56} height={12} />
+                  <Skeleton width="85%" height={16} />
+                </div>
+                <div className="zr-home-metric">
+                  <Skeleton width={56} height={12} />
+                  <Skeleton width="85%" height={16} />
+                </div>
+                <div className="zr-home-metric">
+                  <Skeleton width={56} height={12} />
+                  <Skeleton width="85%" height={16} />
+                </div>
+              </div>
+            </SkeletonCard>
+          </div>
+          <div className="zr-home-col">
+            <SkeletonCard>
+              <div className="zr-home-section-header">
+                <Skeleton width={88} height={20} />
+                <Skeleton width={28} height={22} radius="xs" />
+              </div>
+              <SkeletonListRows count={3} avatarSize={36} compact />
+            </SkeletonCard>
+          </div>
+        </div>
+      </SkeletonStatus>
+    </div>
+  );
+
   // Loading accounts before scope is ready
   if (!isScopeReady) {
-    return (
-      <div className="zr-home">
-        <div className="zr-home-loading">
-          <p className="ds-type-body2">계좌 정보를 불러오고 있어요</p>
-        </div>
-      </div>
-    );
+    return renderHomeSkeleton('계좌 정보를 불러오고 있어요');
   }
 
   // Lifecycle Empty State 1: No connected account in current exchange:mode scope
@@ -325,15 +367,9 @@ export function HomePage() {
     );
   }
 
-  // Initial spinner before first dashboard arrives
+  // Initial shimmer skeleton before first dashboard arrives
   if (isLoading && !dashboard) {
-    return (
-      <div className="zr-home">
-        <div className="zr-home-loading">
-          <p className="ds-type-body2">운용 현황을 불러오고 있어요</p>
-        </div>
-      </div>
-    );
+    return renderHomeSkeleton('운용 현황을 불러오고 있어요');
   }
 
   const emergencyActive = isEmergencyCloseActive(emergencyState);
@@ -374,10 +410,9 @@ export function HomePage() {
         >
           <div className="zr-home-banner-top">
             <div className="zr-home-banner-main">
-              <ShieldAlert
-                size={20}
+              <EmergencyShieldIcon
+                size={22}
                 className="ds-fg-danger zr-home-banner-icon"
-                aria-hidden="true"
               />
               <div className="zr-stack-sm" style={{ flex: 1 }}>
                 <p className="ds-type-body1 ds-fg-danger" style={{ fontWeight: 600 }}>
@@ -454,9 +489,11 @@ export function HomePage() {
           <div className="zr-home-banner-top">
             <div className="zr-home-banner-main">
               <span className="zr-home-banner-dot-wrap" aria-hidden="true">
-                <span
-                  className={`zr-status-dot ${isBotRunning ? 'zr-status-dot--success' : 'zr-status-dot--neutral'}`}
-                />
+                {isBotRunning ? (
+                  <BotRunningIcon size={20} className="ds-fg-success" />
+                ) : (
+                  <BotPausedIcon size={20} className="ds-fg-tertiary" />
+                )}
               </span>
               <div className="zr-stack-sm" style={{ flex: 1 }}>
                 <p className="ds-type-body2 ds-fg-primary" style={{ fontWeight: 600 }}>
@@ -561,7 +598,7 @@ export function HomePage() {
           {strategyNotConfigured && (
             <Card variant="elevated">
               <EmptyState
-                icon={<Settings2 size={24} aria-hidden="true" />}
+                icon={<ZoneRecoveryIcon size={24} />}
                 title="전략 배분이 아직 설정되지 않았어요"
                 description={
                   isAdmin
@@ -576,16 +613,15 @@ export function HomePage() {
           )}
 
           {/* 4. Active Positions Section or 0-Position Lifecycle Empty State */}
-          <section aria-label="보유 포지션" className="zr-stack-sm">
-            <div className="zr-home-section-header">
-              <h2 className="zr-section-title">보유 포지션</h2>
-              <Badge tone="neutral" size="sm" className="ds-tabular-nums">
-                {activePositions.length}
-              </Badge>
-            </div>
-
+          <section aria-label="보유 포지션">
             {activePositions.length > 0 ? (
-              <Card variant="elevated" padding="compact">
+              <Card variant="elevated">
+                <div className="zr-home-section-header">
+                  <h2 className="zr-section-title">보유 포지션</h2>
+                  <Badge tone="neutral" size="sm" className="ds-tabular-nums">
+                    {activePositions.length}
+                  </Badge>
+                </div>
                 <div className="zr-home-positions-list">
                   {activePositions.map((item) => {
                     const qtyParts: string[] = [];
@@ -635,6 +671,12 @@ export function HomePage() {
               </Card>
             ) : !strategyNotConfigured ? (
               <Card variant="elevated">
+                <div className="zr-home-section-header">
+                  <h2 className="zr-section-title">보유 포지션</h2>
+                  <Badge tone="neutral" size="sm" className="ds-tabular-nums">
+                    0
+                  </Badge>
+                </div>
                 <EmptyState
                   icon={<Activity size={24} aria-hidden="true" />}
                   title={isGuest ? '현재 보유 중인 포지션이 없어요.' : '현재 보유 중인 포지션이 없어요'}

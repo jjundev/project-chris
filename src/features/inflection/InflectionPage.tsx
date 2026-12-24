@@ -24,16 +24,19 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
-  Star,
-  TrendingUp,
   X,
 } from 'lucide-react';
 import {
   Badge,
   BottomSheet,
+  BrandStarIcon,
   Button,
   EmptyState,
+  InflectionWaveIcon,
   NavigatingError,
+  Skeleton,
+  SkeletonListRows,
+  SkeletonStatus,
   SymbolBadge,
   TextField,
   TopBar,
@@ -1336,7 +1339,7 @@ export function InflectionPage() {
                     <span className="inf-chip-symbol">{formatSymbolDisplay(sym)}</span>
                     {isPrimary && (
                       <Badge tone="brand" size="sm">
-                        <Star size={11} aria-hidden="true" />
+                        <BrandStarIcon size={11} filled />
                         기준
                       </Badge>
                     )}
@@ -1386,7 +1389,7 @@ export function InflectionPage() {
         <section className="inf-chart-card" aria-label="변곡점 비교 차트">
           <div className="inf-chart-toolbar">
             <div className="inf-chart-meta">
-              <TrendingUp size={15} aria-hidden="true" />
+              <InflectionWaveIcon size={16} />
               <span>
                 기준: <strong>{formatSymbolDisplay(primarySymbol)}</strong>
               </span>
@@ -1404,8 +1407,10 @@ export function InflectionPage() {
 
           <div className="inf-chart-canvas-wrap">
             {isInitialLoading && (
-              <div className="inf-chart-loading" role="status">
-                차트 데이터를 불러오고 있어요...
+              <div className="inf-chart-loading">
+                <SkeletonStatus label="차트 데이터를 불러오고 있어요">
+                  <Skeleton height="100%" radius="md" style={{ minHeight: 300 }} />
+                </SkeletonStatus>
               </div>
             )}
             <div
@@ -1570,7 +1575,7 @@ export function InflectionPage() {
               aria-pressed={favoritesOnly}
               onClick={() => setFavoritesOnly((prev) => !prev)}
             >
-              <Star size={14} aria-hidden="true" />
+              <BrandStarIcon size={14} filled={favoritesOnly} />
               즐겨찾기만 보기 ({favorites.length})
             </button>
             <Badge tone="brand" size="sm" className="ds-tabular-nums">
@@ -1580,9 +1585,9 @@ export function InflectionPage() {
         </div>
 
         {isLoadingInstruments ? (
-          <p className="ds-type-body2 ds-fg-secondary" style={{ padding: '16px 0' }}>
-            종목 목록을 불러오고 있어요...
-          </p>
+          <SkeletonStatus label="종목 목록을 불러오고 있어요">
+            <SkeletonListRows count={6} avatarSize={28} showRight={false} compact />
+          </SkeletonStatus>
         ) : filteredInstruments.length === 0 ? (
           <EmptyState
             title="조건에 맞는 종목이 없어요"
@@ -1616,7 +1621,7 @@ export function InflectionPage() {
                     aria-pressed={isSelected}
                     onClick={() => handleToggleSelectSymbol(inst.symbol)}
                   >
-                    <SymbolBadge symbol={inst.symbol} size="sm" disableExternalIcon />
+                    <SymbolBadge symbol={inst.symbol} size="sm" />
                     <span className="ds-list-row-center">
                       <span className="ds-type-body2" style={{ fontWeight: 600 }}>
                         {formatSymbolDisplay(inst.symbol)}
@@ -1654,11 +1659,7 @@ export function InflectionPage() {
                     aria-pressed={isFav}
                     onClick={() => handleToggleFavorite(inst.symbol)}
                   >
-                    <Star
-                      size={18}
-                      fill={isFav ? 'currentColor' : 'none'}
-                      aria-hidden="true"
-                    />
+                    <BrandStarIcon size={18} filled={isFav} />
                   </button>
                 </div>
               );

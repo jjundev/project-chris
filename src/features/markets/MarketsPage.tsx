@@ -1,22 +1,25 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Activity,
-  BookmarkCheck,
-  BookmarkPlus,
   Info,
   Plus,
   Search,
-  Star,
 } from 'lucide-react';
 import type { InstrumentInfo, TickerSnapshot, WatchlistItem } from '@/types/domain';
 import {
   Badge,
   BottomSheet,
+  BrandBookmarkIcon,
+  BrandStarIcon,
   Button,
   EmptyState,
+  InflectionWaveIcon,
   ListRow,
   NavigatingError,
+  Select,
+  type SelectOption,
+  SkeletonListRows,
+  SkeletonStatus,
   SymbolBadge,
   Tab,
   TextField,
@@ -54,6 +57,15 @@ type SortOption = 'default' | 'name' | 'price_desc' | 'change_desc';
 type PageSizeOption = 20 | 50 | 100 | 200;
 
 const PAGE_SIZE_OPTIONS: PageSizeOption[] = [20, 50, 100, 200];
+const SORT_SELECT_OPTIONS: readonly SelectOption<SortOption>[] = [
+  { value: 'default', label: '기본순' },
+  { value: 'name', label: '이름순' },
+  { value: 'price_desc', label: '가격 높은순' },
+  { value: 'change_desc', label: '등락률 높은순' },
+];
+const PAGE_SIZE_SELECT_OPTIONS: readonly SelectOption<PageSizeOption>[] = PAGE_SIZE_OPTIONS.map(
+  (size) => ({ value: size, label: `${size}개` }),
+);
 const TICKER_POLL_MS = 10_000;
 const MAX_CONCURRENT_TICKERS = 15;
 
@@ -487,7 +499,7 @@ export function MarketsPage() {
           <Button
             variant="secondary"
             size="sm"
-            leftIcon={<Activity size={16} aria-hidden="true" />}
+            leftIcon={<InflectionWaveIcon size={16} />}
             onClick={() => navigate('/inflection')}
           >
             변곡점 비교
@@ -593,17 +605,14 @@ export function MarketsPage() {
             </div>
 
             <div className="zr-markets-select-wrap">
-              <select
-                aria-label="정렬 기준"
-                className="zr-markets-select"
+              <Select<SortOption>
+                ariaLabel="정렬 기준"
+                sheetTitle="정렬 기준"
+                size="sm"
                 value={sortOption}
-                onChange={(e) => setSortOption(e.target.value as SortOption)}
-              >
-                <option value="default">기본순</option>
-                <option value="name">이름순</option>
-                <option value="price_desc">가격 높은순</option>
-                <option value="change_desc">등락률 높은순</option>
-              </select>
+                options={SORT_SELECT_OPTIONS}
+                onChange={(val) => setSortOption(val)}
+              />
             </div>
           </div>
         </div>
@@ -649,11 +658,9 @@ export function MarketsPage() {
 
       {/* Loading Skeleton */}
       {isLoading ? (
-        <div className="zr-markets-list" aria-busy="true" aria-label="종목 불러오는 중">
-          <div className="zr-markets-skeleton" />
-          <div className="zr-markets-skeleton" />
-          <div className="zr-markets-skeleton" />
-        </div>
+        <SkeletonStatus label="종목 목록을 불러오고 있어요">
+          <SkeletonListRows count={6} avatarSize={28} />
+        </SkeletonStatus>
       ) : visibleRows.length === 0 ? (
         <EmptyState
           icon={<Search size={22} />}
@@ -712,11 +719,7 @@ export function MarketsPage() {
                     aria-pressed={row.favorite}
                     onClick={() => void handleToggleFavorite(row.symbol)}
                   >
-                    <Star
-                      size={18}
-                      fill={row.favorite ? 'currentColor' : 'none'}
-                      aria-hidden="true"
-                    />
+                    <BrandStarIcon size={18} filled={row.favorite} />
                   </button>
                 )}
 
@@ -729,12 +732,7 @@ export function MarketsPage() {
                       <span className="zr-market-symbol-title">
                         <span>{formatSymbolDisplay(row.symbol)}</span>
                         {!isAdmin && row.favorite && (
-                          <Star
-                            size={14}
-                            className="ds-fg-warning"
-                            fill="currentColor"
-                            aria-hidden="true"
-                          />
+                          <BrandStarIcon size={14} filled className="ds-fg-warning" />
                         )}
                       </span>
                     }
@@ -780,11 +778,7 @@ export function MarketsPage() {
                     aria-pressed={row.watched}
                     onClick={() => void handleToggleWatchlist(row.symbol)}
                   >
-                    {row.watched ? (
-                      <BookmarkCheck size={18} aria-hidden="true" />
-                    ) : (
-                      <BookmarkPlus size={18} aria-hidden="true" />
-                    )}
+                    <BrandBookmarkIcon size={18} active={row.watched} />
                   </button>
                 )}
               </div>
@@ -800,18 +794,16 @@ export function MarketsPage() {
             <label htmlFor="zr-markets-page-size" className="ds-type-caption1 ds-fg-secondary">
               페이지당 표시
             </label>
-            <select
+            <Select<PageSizeOption>
               id="zr-markets-page-size"
-              className="zr-markets-select ds-tabular-nums"
+              ariaLabel="페이지당 표시 개수"
+              sheetTitle="페이지당 표시 개수"
+              size="sm"
+              className="ds-tabular-nums"
               value={pageSize}
-              onChange={(e) => setPageSize(Number(e.target.value) as PageSizeOption)}
-            >
-              {PAGE_SIZE_OPTIONS.map((size) => (
-                <option key={size} value={size}>
-                  {size}개
-                </option>
-              ))}
-            </select>
+              options={PAGE_SIZE_SELECT_OPTIONS}
+              onChange={(val) => setPageSize(val)}
+            />
           </div>
 
           <div className="zr-markets-pagination-nav">

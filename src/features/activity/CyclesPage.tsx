@@ -5,6 +5,8 @@ import {
   Card,
   EmptyState,
   NavigatingError,
+  SkeletonListRows,
+  SkeletonStatus,
   SymbolBadge,
   TopBar,
 } from '@/components/ui';
@@ -112,7 +114,9 @@ export function CyclesPage() {
       {activeAccount && (
         <>
           {loading && cycles.length === 0 ? (
-            <div className="act-loading-box ds-type-body2">사이클 기록을 불러오고 있어요</div>
+            <SkeletonStatus label="사이클 기록을 불러오고 있어요">
+              <SkeletonListRows count={5} avatarSize={28} />
+            </SkeletonStatus>
           ) : cycles.length === 0 && !error ? (
             <EmptyState
               icon={<Layers size={24} />}

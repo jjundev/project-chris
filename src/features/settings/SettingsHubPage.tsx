@@ -8,11 +8,16 @@ import {
   Monitor,
   Moon,
   ShieldCheck,
-  SlidersHorizontal,
   Sun,
   User,
 } from 'lucide-react';
-import { Badge, Button, Card, ListRow, TopBar } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  ListRow,
+  ZoneRecoveryIcon,
+} from '@/components/ui';
 import { useAuth } from '@/core/auth/AuthContext';
 import { formatExchangeLabel, useScope } from '@/core/scope/ScopeContext';
 import { useTheme, type ThemeMode } from '@/app/ThemeProvider';
@@ -43,7 +48,9 @@ export function SettingsHubPage() {
 
   return (
     <div className="zr-settings-page">
-      <TopBar title="관리" variant="root" />
+      <div className="zr-settings-header">
+        <h1 className="ds-type-t2">관리</h1>
+      </div>
 
       <div className="zr-settings-desktop-grid">
         <div className="zr-settings-col">
@@ -87,7 +94,7 @@ export function SettingsHubPage() {
             <ListRow
               left={
                 <span className="zr-settings-icon-box zr-settings-icon-box--brand" aria-hidden="true">
-                  <SlidersHorizontal size={18} />
+                  <ZoneRecoveryIcon size={18} />
                 </span>
               }
               title="자본·전략 배분"

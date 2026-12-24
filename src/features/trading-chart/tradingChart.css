@@ -12,12 +12,13 @@
     top: var(--ds-component-top-bar-height);
     z-index: 20;
     background-color: var(--ds-color-bg-canvas);
-    padding: var(--ds-space-2) 0;
-    margin-bottom: 0;
+    padding: 0;
+    margin: 0;
     border-bottom: 1px solid transparent;
   }
 
   .zr-symbol-page--price-sticky .ds-topbar {
+    padding: var(--ds-space-1) 0;
     border-bottom-color: var(--ds-color-border-subtle);
   }
 }
@@ -442,12 +443,6 @@
   border-radius: var(--ds-radius-sm);
   background-color: var(--ds-color-bg-subtle);
   border: 1px solid var(--ds-color-border-subtle);
-}
-
-.zr-orderbook-skeleton {
-  height: 32px;
-  border-radius: var(--ds-radius-xs);
-  background-color: var(--ds-color-bg-subtle);
 }
 
 /* S2-2b Strategy Summary Sheet */

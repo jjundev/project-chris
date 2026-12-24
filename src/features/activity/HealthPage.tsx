@@ -10,6 +10,8 @@ import {
   Card,
   EmptyState,
   NavigatingError,
+  SkeletonListRows,
+  SkeletonStatus,
   SymbolBadge,
   Tab,
   TopBar,
@@ -235,7 +237,9 @@ export function HealthPage() {
           />
 
           {loading && !reconciliation && (
-            <div className="act-loading-box ds-type-body2">원장 대조 결과를 불러오고 있어요</div>
+            <SkeletonStatus label="원장 대조 결과를 불러오고 있어요">
+              <SkeletonListRows count={4} avatarSize={28} />
+            </SkeletonStatus>
           )}
 
           {tab === 'reconciliation' && (

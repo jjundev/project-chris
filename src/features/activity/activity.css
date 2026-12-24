@@ -21,6 +21,7 @@
 }
 
 .act-header-row {
+  min-height: var(--ds-layout-min-touch-target);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -399,12 +400,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--ds-space-2);
-}
-
-.act-loading-box {
-  padding: var(--ds-space-8) var(--ds-space-4);
-  text-align: center;
-  color: var(--ds-color-fg-tertiary);
 }
 
 @media (min-width: 640px) {

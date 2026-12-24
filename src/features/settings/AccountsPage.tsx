@@ -9,6 +9,9 @@ import {
   Dialog,
   EmptyState,
   NavigatingError,
+  Skeleton,
+  SkeletonCard,
+  SkeletonStatus,
   Tab,
   TopBar,
   useToast,
@@ -192,9 +195,23 @@ export function AccountsPage() {
           onAction={() => void fetchAccountsForMode(viewMode)}
         />
       ) : loading ? (
-        <Card variant="subtle">
-          <p className="ds-type-body2 ds-fg-secondary">계정 목록을 불러오고 있어요</p>
-        </Card>
+        <SkeletonStatus label="계정 목록을 불러오고 있어요">
+          <div className="zr-settings-desktop-grid">
+            {[0, 1].map((idx) => (
+              <SkeletonCard key={idx}>
+                <div className="zr-row-between">
+                  <Skeleton width={140} height={20} />
+                  <Skeleton width={56} height={22} radius="xs" />
+                </div>
+                <Skeleton width="62%" height={14} />
+                <div className="zr-row-between">
+                  <Skeleton width={92} height={14} />
+                  <Skeleton width={108} height={16} />
+                </div>
+              </SkeletonCard>
+            ))}
+          </div>
+        </SkeletonStatus>
       ) : accounts.length === 0 ? (
         <EmptyState
           icon={<KeyRound size={24} />}

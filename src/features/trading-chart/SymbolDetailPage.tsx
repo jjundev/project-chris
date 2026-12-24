@@ -12,11 +12,9 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import {
-  Activity,
   BookOpen,
   History,
   SlidersHorizontal,
-  Star,
 } from 'lucide-react';
 import type {
   CandleBar,
@@ -30,10 +28,14 @@ import type {
 import {
   Badge,
   BottomSheet,
+  BrandStarIcon,
   Button,
   Card,
   EmptyState,
+  InflectionWaveIcon,
   NavigatingError,
+  Skeleton,
+  SkeletonStatus,
   SymbolBadge,
   TextField,
   TopBar,
@@ -973,17 +975,13 @@ export function SymbolDetailPage() {
                 aria-pressed={isFavorite}
                 onClick={() => void handleToggleFavorite()}
               >
-                <Star
-                  size={20}
-                  fill={isFavorite ? 'currentColor' : 'none'}
-                  aria-hidden="true"
-                />
+                <BrandStarIcon size={20} filled={isFavorite} />
               </button>
             )}
             <Button
               variant="secondary"
               size="sm"
-              leftIcon={<Activity size={15} aria-hidden="true" />}
+              leftIcon={<InflectionWaveIcon size={16} />}
               onClick={() => navigate(`/inflection?symbol=${encodeURIComponent(symbol)}`)}
             >
               변곡점
@@ -1101,8 +1099,10 @@ export function SymbolDetailPage() {
           )}
 
           {isLoadingCandles && candles.length === 0 && !candlesError && (
-            <div className="zr-chart-fallback" aria-busy="true">
-              <p className="ds-type-body2 ds-fg-tertiary">캔들 차트를 불러오고 있어요</p>
+            <div className="zr-chart-fallback">
+              <SkeletonStatus label="캔들 차트를 불러오고 있어요">
+                <Skeleton height="100%" radius="md" style={{ minHeight: 280 }} />
+              </SkeletonStatus>
             </div>
           )}
 

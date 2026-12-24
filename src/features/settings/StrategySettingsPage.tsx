@@ -17,6 +17,10 @@ import {
   EmptyState,
   ListRow,
   NavigatingError,
+  Skeleton,
+  SkeletonCard,
+  SkeletonListRows,
+  SkeletonStatus,
   Switch,
   SymbolBadge,
   TextField,
@@ -448,9 +452,20 @@ export function StrategySettingsPage() {
       <TopBar title="자본·전략 배분" backTo="/settings" />
 
       {!isScopeReady || loading ? (
-        <Card variant="subtle">
-          <p className="ds-type-body2 ds-fg-secondary">전략 설정을 불러오고 있어요</p>
-        </Card>
+        <SkeletonStatus label="전략 설정을 불러오고 있어요">
+          <div className="zr-settings-desktop-grid">
+            <SkeletonCard>
+              <div className="zr-row-between">
+                <Skeleton width={132} height={20} />
+                <Skeleton width={96} height={14} />
+              </div>
+              <Skeleton height={52} radius="md" />
+              <Skeleton height={52} radius="md" />
+              <Skeleton height={8} radius="full" />
+            </SkeletonCard>
+            <SkeletonListRows count={4} avatarSize={32} />
+          </div>
+        </SkeletonStatus>
       ) : !activeAccount ? (
         <EmptyState
           icon={<KeyRound size={24} />}

@@ -2,7 +2,17 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Plus, Wallet } from 'lucide-react';
 import type { AccountSummary, ExchangeId, TradingMode } from '@/types/domain';
-import { Badge, BottomSheet, Button, Card, EmptyState, Tab } from '@/components/ui';
+import {
+  Badge,
+  BottomSheet,
+  Button,
+  Card,
+  EmptyState,
+  Skeleton,
+  SkeletonCard,
+  SkeletonStatus,
+  Tab,
+} from '@/components/ui';
 import { useAuth } from '@/core/auth/AuthContext';
 import { createScopedApi } from '@/core/network/httpClient';
 import { formatSignedUsdt } from '@/core/math/decimal';
@@ -133,9 +143,20 @@ export function ScopeSheet() {
         />
 
         {loadingTab ? (
-          <p className="ds-type-body2 ds-fg-tertiary" style={{ padding: '24px 0', textAlign: 'center' }}>
-            계좌 목록을 불러오고 있어요
-          </p>
+          <SkeletonStatus label="계좌 목록을 불러오고 있어요">
+            {[0, 1].map((idx) => (
+              <SkeletonCard key={idx} compact>
+                <div className="zr-row-between">
+                  <Skeleton width={128} height={18} />
+                  <Skeleton width={52} height={22} radius="xs" />
+                </div>
+                <div className="zr-row-between">
+                  <Skeleton width={88} height={14} />
+                  <Skeleton width={96} height={14} />
+                </div>
+              </SkeletonCard>
+            ))}
+          </SkeletonStatus>
         ) : totalCount === 0 ? (
           <EmptyState
             icon={<Wallet size={24} />}

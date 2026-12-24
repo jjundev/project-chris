@@ -8,6 +8,8 @@ import {
   Card,
   EmptyState,
   NavigatingError,
+  SkeletonListRows,
+  SkeletonStatus,
   SymbolBadge,
   TopBar,
 } from '@/components/ui';
@@ -328,7 +330,9 @@ export function FillsPage() {
           </div>
 
           {loading && items.length === 0 ? (
-            <div className="act-loading-box ds-type-body2">체결 내역을 불러오고 있어요</div>
+            <SkeletonStatus label="체결 내역을 불러오고 있어요">
+              <SkeletonListRows count={5} avatarSize={28} />
+            </SkeletonStatus>
           ) : items.length === 0 && !error ? (
             <EmptyState
               icon={<Receipt size={24} />}

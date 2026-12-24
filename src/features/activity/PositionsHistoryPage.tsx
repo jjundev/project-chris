@@ -6,6 +6,8 @@ import {
   Card,
   EmptyState,
   NavigatingError,
+  SkeletonListRows,
+  SkeletonStatus,
   SymbolBadge,
   TopBar,
 } from '@/components/ui';
@@ -142,7 +144,9 @@ export function PositionsHistoryPage() {
           </div>
 
           {loading && records.length === 0 ? (
-            <div className="act-loading-box ds-type-body2">포지션 이력을 불러오고 있어요</div>
+            <SkeletonStatus label="포지션 이력을 불러오고 있어요">
+              <SkeletonListRows count={5} avatarSize={28} />
+            </SkeletonStatus>
           ) : filteredRecords.length === 0 && !error ? (
             <EmptyState
               icon={<History size={24} />}

@@ -284,6 +284,7 @@
 .inf-chart-loading {
   position: absolute;
   inset: 0;
+  padding: var(--ds-space-4);
   display: flex;
   align-items: center;
   justify-content: center;

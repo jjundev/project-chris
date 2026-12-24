@@ -196,6 +196,7 @@
 .zr-home-positions-list {
   display: flex;
   flex-direction: column;
+  margin-inline: calc(var(--ds-space-3) * -1);
 }
 
 .zr-home-position-item {
@@ -224,12 +225,6 @@
   font-size: var(--ds-type-body1-size);
   line-height: var(--ds-type-body1-line-height);
   font-weight: var(--ds-font-weight-semibold);
-}
-
-.zr-home-loading {
-  padding: var(--ds-space-10) var(--ds-space-4);
-  text-align: center;
-  color: var(--ds-color-fg-tertiary);
 }
 
 /* Bot Control BottomSheet (S1-2) */

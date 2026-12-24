@@ -118,6 +118,69 @@ export const TRADFI_BASE_ASSETS: ReadonlySet<string> = new Set([
   'TSM',
 ]);
 
+export type SymbolAssetShape = 'crypto' | 'equity' | 'commodity';
+
+const TICKER_BASE_ALIASES: Readonly<Record<string, string>> = {
+  XBT: 'BTC',
+  MATIC: 'POL',
+  HYNIX: 'SKHYNIX',
+  USOIL: 'WTI',
+  SP500: 'SPX',
+  NAS100: 'NDX',
+  EURUSD: 'EUR',
+};
+
+const COMMODITY_INDEX_FX_BASES: ReadonlySet<string> = new Set([
+  'XAU',
+  'XAG',
+  'XPT',
+  'XPD',
+  'WTI',
+  'USOIL',
+  'UKOIL',
+  'NGAS',
+  'SPX',
+  'SP500',
+  'NDX',
+  'NAS100',
+  'US30',
+  'DXY',
+  'EUR',
+  'EURUSD',
+  'GBPUSD',
+  'USDJPY',
+  'JPY',
+  'KRW',
+]);
+
+const EQUITY_ETF_BASES: ReadonlySet<string> = new Set([
+  'SKHYNIX',
+  'HYNIX',
+  'SAMSUNG',
+  'HYUNDAI',
+  'NVDA',
+  'TSLA',
+  'AAPL',
+  'MSFT',
+  'AMZN',
+  'GOOGL',
+  'META',
+  'PLTR',
+  'AMD',
+  'INTC',
+  'NFLX',
+  'COIN',
+  'MSTR',
+  'AVGO',
+  'TSM',
+  'SOXL',
+  'SOXS',
+  'KORU',
+  'QQQ',
+  'SPY',
+  'TLT',
+]);
+
 export function extractBaseAsset(symbol: string, explicitBase?: string): string {
   if (explicitBase && explicitBase.trim()) {
     return explicitBase.trim().toUpperCase();
@@ -127,6 +190,38 @@ export function extractBaseAsset(symbol: string, explicitBase?: string): string 
     return clean.slice(0, -4);
   }
   return clean;
+}
+
+/**
+ * Normalizes exchange contract tickers into canonical icon/catalog base symbols:
+ * - Strips trailing USDT / USDC / PERP suffixes
+ * - Strips 1000 / 1000000 / 1M multiplier prefixes (e.g. 1000PEPEUSDT -> PEPE)
+ * - Maps common aliases (XBT -> BTC, MATIC -> POL, SP500 -> SPX, etc.)
+ */
+export function normalizeTickerBase(symbol: string, explicitBase?: string): string {
+  let base = extractBaseAsset(symbol, explicitBase).replace(/-/g, '');
+  if (base.endsWith('PERP') && base.length > 4) {
+    base = base.slice(0, -4);
+  }
+  if (base.endsWith('USDC') && base.length > 4) {
+    base = base.slice(0, -4);
+  }
+  const multMatch = base.match(/^(?:1000000|1000|1M)([A-Z]{2,})$/);
+  if (multMatch) {
+    base = multMatch[1];
+  }
+  return TICKER_BASE_ALIASES[base] ?? base;
+}
+
+export function getSymbolAssetShape(base: string): SymbolAssetShape {
+  const normalized = base.trim().toUpperCase();
+  if (COMMODITY_INDEX_FX_BASES.has(normalized)) {
+    return 'commodity';
+  }
+  if (EQUITY_ETF_BASES.has(normalized)) {
+    return 'equity';
+  }
+  return 'crypto';
 }
 
 /**

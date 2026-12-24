@@ -5,6 +5,9 @@ import {
   Button,
   EmptyState,
   NavigatingError,
+  Skeleton,
+  SkeletonCard,
+  SkeletonStatus,
   TopBar,
   type BadgeTone,
 } from '@/components/ui';
@@ -194,7 +197,17 @@ export function LogsPage() {
           )}
 
           {loading && visibleLogs.length === 0 ? (
-            <div className="act-loading-box ds-type-body2">시스템 로그를 불러오고 있어요</div>
+            <SkeletonStatus label="시스템 로그를 불러오고 있어요">
+              {[0, 1, 2, 3].map((idx) => (
+                <SkeletonCard key={idx} compact>
+                  <div className="zr-row-between">
+                    <Skeleton width={76} height={20} radius="xs" />
+                    <Skeleton width={112} height={12} />
+                  </div>
+                  <Skeleton width={idx % 2 === 0 ? '88%' : '74%'} height={14} />
+                </SkeletonCard>
+              ))}
+            </SkeletonStatus>
           ) : visibleLogs.length === 0 && !error ? (
             <EmptyState
               icon={<Terminal size={24} />}

@@ -5,6 +5,8 @@ import {
   Card,
   EmptyState,
   NavigatingError,
+  SkeletonListRows,
+  SkeletonStatus,
   SymbolBadge,
   TopBar,
   type BadgeTone,
@@ -144,7 +146,9 @@ export function OrdersPage() {
           </div>
 
           {loading && orders.length === 0 ? (
-            <div className="act-loading-box ds-type-body2">주문 원장을 불러오고 있어요</div>
+            <SkeletonStatus label="주문 원장을 불러오고 있어요">
+              <SkeletonListRows count={5} avatarSize={28} />
+            </SkeletonStatus>
           ) : filteredOrders.length === 0 && !error ? (
             <EmptyState
               icon={<ListOrdered size={24} />}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Maximize2 } from 'lucide-react';
 import type { OrderbookSnapshot } from '@/types/domain';
-import { Badge, Button, NavigatingError } from '@/components/ui';
+import { Badge, Button, NavigatingError, Skeleton, SkeletonStatus } from '@/components/ui';
 import { useScope } from '@/core/scope/ScopeContext';
 import { useMarks } from '@/core/realtime/MarksContext';
 import { subscribeMarketWs } from '@/core/realtime/wsManager';
@@ -151,11 +151,17 @@ export function OrderbookView({ symbol, compact = false, onOpenFullScreen }: Ord
       </div>
 
       {isLoading && !snapshot ? (
-        <div className="zr-stack-sm" aria-busy="true">
-          <div className="zr-orderbook-skeleton" />
-          <div className="zr-orderbook-skeleton" />
-          <div className="zr-orderbook-skeleton" />
-        </div>
+        <SkeletonStatus label="호가 정보를 불러오고 있어요">
+          <div className="zr-stack-sm">
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <Skeleton key={`ask-sk-${idx}`} height={28} radius="xs" />
+            ))}
+            <Skeleton height={40} radius="sm" />
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <Skeleton key={`bid-sk-${idx}`} height={28} radius="xs" />
+            ))}
+          </div>
+        </SkeletonStatus>
       ) : (
         <>
           {/* Asks (Reversed: Highest price top -> Best ask bottom) */}

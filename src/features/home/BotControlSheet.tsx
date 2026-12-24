@@ -1,11 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Clock, Layers, Pause, Play, ShieldAlert, TrendingUp } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import type {
   DashboardResponse,
   EmergencyCloseState,
   StrategyAllocationResponse,
 } from '@/types/domain';
-import { Badge, BottomSheet, Button, Card, Dialog, useToast } from '@/components/ui';
+import {
+  Badge,
+  BotPausedIcon,
+  BotRunningIcon,
+  BottomSheet,
+  Button,
+  Card,
+  Dialog,
+  EmergencyShieldIcon,
+  TrendFollowingIcon,
+  ZoneRecoveryIcon,
+  useToast,
+} from '@/components/ui';
 import { useAuth } from '@/core/auth/AuthContext';
 import { useScope } from '@/core/scope/ScopeContext';
 import { ApiError, LiveWriteBlockedError } from '@/core/network/httpClient';
@@ -303,7 +315,7 @@ export function BotControlSheet({
           <Card variant="subtle" padding="compact">
             <div className="zr-bot-card-header">
               <div className="zr-bot-card-title">
-                <Layers size={20} className="ds-fg-brand" aria-hidden="true" />
+                <ZoneRecoveryIcon size={20} className="ds-fg-brand" />
                 <span>존 리커버리 봇</span>
               </div>
               <Badge tone={isZoneRunning ? 'success' : 'neutral'} size="sm">
@@ -325,9 +337,9 @@ export function BotControlSheet({
               disabled={isEmergencyBusy}
               leftIcon={
                 isZoneRunning ? (
-                  <Pause size={18} aria-hidden="true" />
+                  <BotPausedIcon size={18} />
                 ) : (
-                  <Play size={18} aria-hidden="true" />
+                  <BotRunningIcon size={18} />
                 )
               }
               onClick={handleZoneButtonClick}
@@ -341,7 +353,7 @@ export function BotControlSheet({
             <Card variant="subtle" padding="compact">
               <div className="zr-bot-card-header">
                 <div className="zr-bot-card-title">
-                  <TrendingUp size={20} className="ds-fg-brand" aria-hidden="true" />
+                  <TrendFollowingIcon size={20} className="ds-fg-brand" />
                   <span>추세추종 봇</span>
                 </div>
                 <Badge
@@ -389,9 +401,9 @@ export function BotControlSheet({
                 disabled={isEmergencyBusy || isTrendEmergency}
                 leftIcon={
                   !isTrendPaused ? (
-                    <Pause size={18} aria-hidden="true" />
+                    <BotPausedIcon size={18} />
                   ) : (
-                    <Play size={18} aria-hidden="true" />
+                    <BotRunningIcon size={18} />
                   )
                 }
                 onClick={handleTrendButtonClick}
@@ -405,7 +417,7 @@ export function BotControlSheet({
           <div className="zr-bot-danger-zone">
             <div className="zr-stack-sm">
               <div className="zr-row">
-                <ShieldAlert size={20} className="ds-fg-danger" aria-hidden="true" />
+                <EmergencyShieldIcon size={20} className="ds-fg-danger" />
                 <span className="ds-type-t4 ds-fg-danger">위험 작업</span>
               </div>
               <p className="ds-type-caption1 ds-fg-secondary">

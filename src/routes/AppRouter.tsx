@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/app/AppShell';
+import { Skeleton, SkeletonCard, SkeletonStatus } from '@/components/ui';
 import { useAuth } from '@/core/auth/AuthContext';
 import { LoginGate } from '@/core/auth/LoginGate';
 import { HomePage } from '@/features/home';
@@ -37,7 +38,13 @@ function LoadingScreen() {
         justifyContent: 'center',
       }}
     >
-      <p className="ds-type-body2 ds-fg-tertiary">접속 상태를 확인하고 있어요</p>
+      <SkeletonStatus label="접속 상태를 확인하고 있어요">
+        <SkeletonCard variant="subtle">
+          <Skeleton width="42%" height={18} />
+          <Skeleton width="88%" height={14} />
+          <Skeleton width="64%" height={14} />
+        </SkeletonCard>
+      </SkeletonStatus>
     </main>
   );
 }

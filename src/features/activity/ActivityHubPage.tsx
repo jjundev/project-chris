@@ -23,6 +23,10 @@ import {
   EmptyState,
   ListRow,
   NavigatingError,
+  Skeleton,
+  SkeletonCard,
+  SkeletonListRows,
+  SkeletonStatus,
   SymbolBadge,
   Tab,
   TextField,
@@ -308,7 +312,34 @@ export function ActivityHubPage() {
       )}
 
       {loading && !dashboard && !strategyData && (
-        <div className="act-loading-box ds-type-body2">기록 데이터를 불러오고 있어요</div>
+        <SkeletonStatus label="기록 데이터를 불러오고 있어요">
+          <div className="act-hub-grid">
+            <div className="act-hub-col">
+              <SkeletonCard compact variant="subtle">
+                <div className="zr-row-between">
+                  <Skeleton width={96} height={16} />
+                  <Skeleton width={88} height={32} radius="md" />
+                </div>
+              </SkeletonCard>
+              <SkeletonCard compact>
+                <Skeleton width={72} height={14} />
+                <Skeleton width={190} height={30} />
+                <Skeleton width="60%" height={12} />
+              </SkeletonCard>
+              <div className="act-kpi-grid">
+                {[0, 1, 2, 3].map((idx) => (
+                  <SkeletonCard key={idx} compact>
+                    <Skeleton width={68} height={12} />
+                    <Skeleton width="76%" height={20} />
+                  </SkeletonCard>
+                ))}
+              </div>
+            </div>
+            <div className="act-hub-col">
+              <SkeletonListRows count={6} avatarSize={32} avatarShape="square" showRight={false} compact />
+            </div>
+          </div>
+        </SkeletonStatus>
       )}
 
       <div className="act-hub-grid">

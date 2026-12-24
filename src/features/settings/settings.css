@@ -6,6 +6,14 @@
   gap: var(--ds-space-4);
 }
 
+.zr-settings-header {
+  min-height: var(--ds-layout-min-touch-target);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+}
+
 .zr-settings-desktop-grid {
   display: flex;
   flex-direction: column;
@@ -299,26 +307,6 @@
   height: 18px;
   flex-shrink: 0;
   accent-color: var(--ds-color-interactive-danger-default);
-}
-
-/* Native select styled like TextField */
-.zr-settings-select {
-  width: 100%;
-  min-height: var(--ds-component-text-field-height);
-  padding: 0 var(--ds-component-text-field-padding-x);
-  background-color: var(--ds-color-bg-muted);
-  border-radius: var(--ds-component-text-field-radius);
-  border: var(--ds-component-text-field-border-width) solid transparent;
-  font-size: var(--ds-type-body1-size);
-  line-height: var(--ds-type-body1-line-height);
-  color: var(--ds-color-fg-primary);
-  cursor: pointer;
-}
-
-.zr-settings-select:focus {
-  outline: none;
-  background-color: var(--ds-color-bg-canvas);
-  border-color: var(--ds-color-border-focus);
 }
 
 /* Wizard stepper */

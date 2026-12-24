@@ -13,6 +13,10 @@ import {
   Card,
   EmptyState,
   NavigatingError,
+  Select,
+  Skeleton,
+  SkeletonCard,
+  SkeletonStatus,
   Switch,
   TextField,
   TopBar,
@@ -268,9 +272,25 @@ export function NotificationsPage() {
       <TopBar title="메신저 알림" backTo="/settings" />
 
       {!isScopeReady || loading ? (
-        <Card variant="subtle">
-          <p className="ds-type-body2 ds-fg-secondary">알림 설정을 불러오고 있어요</p>
-        </Card>
+        <SkeletonStatus label="알림 설정을 불러오고 있어요">
+          <div className="zr-settings-desktop-grid">
+            {[0, 1].map((idx) => (
+              <SkeletonCard key={idx}>
+                <div className="zr-row-between">
+                  <div className="zr-row">
+                    <Skeleton width={36} height={36} radius="md" />
+                    <Skeleton width={108} height={20} />
+                  </div>
+                  <Skeleton width={44} height={26} radius="full" />
+                </div>
+                <Skeleton height={52} radius="md" />
+                <Skeleton height={52} radius="md" />
+                <Skeleton height={52} radius="md" />
+                <Skeleton height={48} radius="md" />
+              </SkeletonCard>
+            ))}
+          </div>
+        </SkeletonStatus>
       ) : !activeAccount ? (
         <EmptyState
           icon={<KeyRound size={24} />}
@@ -343,29 +363,22 @@ export function NotificationsPage() {
               }}
             />
 
-            <div className="ds-field">
-              <label htmlFor={telegramSelectId} className="ds-field-label">
-                정기 리포트 발송 주기
-              </label>
-              <select
-                id={telegramSelectId}
-                className="zr-settings-select ds-tabular-nums"
-                value={telegramDraft.intervalMinutes}
-                onChange={(e) => {
-                  dirtyRef.current.telegram = true;
-                  setTelegramDraft((prev) => ({
-                    ...prev,
-                    intervalMinutes: Number(e.target.value),
-                  }));
-                }}
-              >
-                {REPORT_INTERVAL_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <Select<number>
+              id={telegramSelectId}
+              label="정기 리포트 발송 주기"
+              sheetTitle="Telegram 정기 리포트 발송 주기"
+              size="md"
+              className="ds-tabular-nums"
+              value={telegramDraft.intervalMinutes}
+              options={REPORT_INTERVAL_OPTIONS}
+              onChange={(val) => {
+                dirtyRef.current.telegram = true;
+                setTelegramDraft((prev) => ({
+                  ...prev,
+                  intervalMinutes: val,
+                }));
+              }}
+            />
 
             {renderStatusFooter(serverData?.telegram)}
 
@@ -433,29 +446,22 @@ export function NotificationsPage() {
               }}
             />
 
-            <div className="ds-field">
-              <label htmlFor={slackSelectId} className="ds-field-label">
-                정기 리포트 발송 주기
-              </label>
-              <select
-                id={slackSelectId}
-                className="zr-settings-select ds-tabular-nums"
-                value={slackDraft.intervalMinutes}
-                onChange={(e) => {
-                  dirtyRef.current.slack = true;
-                  setSlackDraft((prev) => ({
-                    ...prev,
-                    intervalMinutes: Number(e.target.value),
-                  }));
-                }}
-              >
-                {REPORT_INTERVAL_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <Select<number>
+              id={slackSelectId}
+              label="정기 리포트 발송 주기"
+              sheetTitle="Slack 정기 리포트 발송 주기"
+              size="md"
+              className="ds-tabular-nums"
+              value={slackDraft.intervalMinutes}
+              options={REPORT_INTERVAL_OPTIONS}
+              onChange={(val) => {
+                dirtyRef.current.slack = true;
+                setSlackDraft((prev) => ({
+                  ...prev,
+                  intervalMinutes: val,
+                }));
+              }}
+            />
 
             {renderStatusFooter(serverData?.slack)}
 

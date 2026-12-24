@@ -6,6 +6,10 @@ import {
   Card,
   EmptyState,
   NavigatingError,
+  Skeleton,
+  SkeletonCard,
+  SkeletonListRows,
+  SkeletonStatus,
   SymbolBadge,
   TopBar,
 } from '@/components/ui';
@@ -141,7 +145,18 @@ export function AnalyticsPage() {
       )}
 
       {loading && !dashboard && (
-        <div className="act-loading-box ds-type-body2">성과 지표를 계산하고 있어요</div>
+        <SkeletonStatus label="성과 지표를 계산하고 있어요">
+          <div className="act-kpi-grid act-kpi-grid--four">
+            {[0, 1, 2, 3].map((idx) => (
+              <SkeletonCard key={idx} compact>
+                <Skeleton width={76} height={12} />
+                <Skeleton width="78%" height={22} />
+                <Skeleton width="52%" height={12} />
+              </SkeletonCard>
+            ))}
+          </div>
+          <SkeletonListRows count={4} avatarSize={28} compact />
+        </SkeletonStatus>
       )}
 
       {pnlSummary && (
