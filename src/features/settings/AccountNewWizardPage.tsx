@@ -160,7 +160,11 @@ export function AccountNewWizardPage() {
       />
 
       {/* 2-Step Indicator */}
-      <div className="zr-wizard-steps" aria-label="계정 연결 단계">
+      <div
+        className="zr-wizard-steps"
+        aria-label="계정 연결 단계"
+        data-tour-id="account-new-steps"
+      >
         <span className={`zr-wizard-step ${step === 1 ? 'zr-wizard-step--active' : ''}`}>
           <span className="zr-wizard-step-num ds-tabular-nums">1</span>
           <span>연결 검증</span>
@@ -174,7 +178,7 @@ export function AccountNewWizardPage() {
 
       {step === 1 ? (
         <form className="zr-stack-md" onSubmit={handleProbe} noValidate>
-          <Card variant="elevated">
+          <Card variant="elevated" data-tour-id="account-new-form">
             <div className="zr-stack-sm">
               <p className="ds-field-label">거래소 선택</p>
               <div className="zr-segmented" role="group" aria-label="거래소 선택">

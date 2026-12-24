@@ -132,7 +132,12 @@ export function OrdersPage() {
 
       {activeAccount && (
         <>
-          <div className="act-chip-row" role="group" aria-label="주문 상태 필터">
+          <div
+            className="act-chip-row"
+            role="group"
+            aria-label="주문 상태 필터"
+            data-tour-id="orders-status-chips"
+          >
             {STATUS_FILTERS.map((f) => (
               <button
                 key={f.value}
@@ -156,7 +161,7 @@ export function OrdersPage() {
               description="선택한 상태에 해당하는 주문 기록이 아직 없어요."
             />
           ) : (
-            <div className="act-ledger-list">
+            <div className="act-ledger-list" data-tour-id="orders-list">
               {filteredOrders.map((order) => {
                 const statusMeta = getOrderStatusMeta(order.status);
                 const isRealtime = order.source === 'realtime';

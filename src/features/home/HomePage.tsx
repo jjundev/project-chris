@@ -432,6 +432,7 @@ export function HomePage() {
         <section
           role="alert"
           aria-label="긴급 청산 상태"
+          data-tour-id="home-status-banner"
           className="zr-home-banner zr-home-banner--danger"
         >
           <div className="zr-home-banner-top">
@@ -468,6 +469,7 @@ export function HomePage() {
         <section
           role="alert"
           aria-label="원장 및 스트림 상태 경고"
+          data-tour-id="home-status-banner"
           className="zr-home-banner zr-home-banner--warning"
         >
           <div className="zr-home-banner-top">
@@ -511,7 +513,11 @@ export function HomePage() {
           </div>
         </section>
       ) : (
-        <section aria-label="봇 운용 상태" className="zr-home-banner zr-home-banner--calm">
+        <section
+          aria-label="봇 운용 상태"
+          data-tour-id="home-status-banner"
+          className="zr-home-banner zr-home-banner--calm"
+        >
           <div className="zr-home-banner-top">
             <div className="zr-home-banner-main">
               <span className="zr-home-banner-dot-wrap" aria-hidden="true">
@@ -556,7 +562,7 @@ export function HomePage() {
         {/* 2. Total Net PnL Hero Card */}
         {dashboard && (
           <div className="zr-home-col">
-            <Card variant="elevated">
+            <Card variant="elevated" data-tour-id="home-pnl-card">
               <div className="zr-home-hero-header">
                 <div className="zr-home-hero-title-group">
                   <span className="ds-type-body2 ds-fg-secondary" style={{ fontWeight: 500 }}>
@@ -650,7 +656,7 @@ export function HomePage() {
           )}
 
           {/* 4. Active Positions Section or 0-Position Lifecycle Empty State */}
-          <section aria-label="보유 포지션">
+          <section aria-label="보유 포지션" data-tour-id="home-positions-section">
             {activePositions.length > 0 ? (
               <Card variant="elevated">
                 <div className="zr-home-section-header">

@@ -307,9 +307,9 @@ export function NotificationsPage() {
           onAction={() => void fetchNotifications(false)}
         />
       ) : (
-        <div className="zr-settings-desktop-grid">
+        <div className="zr-settings-desktop-grid" data-tour-id="notifications-grid">
           {/* Telegram Card */}
-          <Card variant="elevated">
+          <Card variant="elevated" data-tour-id="notifications-telegram-card">
             <div className="zr-row-between">
               <div className="zr-row">
                 <span className="zr-settings-icon-box zr-settings-icon-box--brand" aria-hidden="true">

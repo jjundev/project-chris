@@ -73,17 +73,23 @@ export function SymbolStrategyPanel({
 }: SymbolStrategyPanelProps) {
   if (!activeAccount) {
     return (
-      <EmptyState
-        title="연결된 계좌가 없어요"
-        description="상단 계좌 범위에서 계좌를 선택하면 포지션과 전략 요약을 확인할 수 있어요."
-      />
+      <div className="zr-tab-panel" data-tour-id="symbol-strategy-panel">
+        <EmptyState
+          title="연결된 계좌가 없어요"
+          description="상단 계좌 범위에서 계좌를 선택하면 포지션과 전략 요약을 확인할 수 있어요."
+        />
+      </div>
     );
   }
 
   return (
-    <div className="zr-stack-md zr-tab-panel" data-testid="symbol-strategy-panel">
+    <div
+      className="zr-stack-md zr-tab-panel"
+      data-testid="symbol-strategy-panel"
+      data-tour-id="symbol-strategy-panel"
+    >
       {/* Current Position Legs */}
-      <div className="zr-stack-sm">
+      <div className="zr-stack-sm" data-tour-id="symbol-strategy-positions">
         <p className="ds-type-t4">현재 보유 포지션</p>
         {!pairPosition?.long && !pairPosition?.short ? (
           <Card variant="subtle" padding="compact">
@@ -149,7 +155,7 @@ export function SymbolStrategyPanel({
       </div>
 
       {/* Strategy Config Section */}
-      <div className="zr-stack-sm">
+      <div className="zr-stack-sm" data-tour-id="symbol-strategy-config">
         <div className="zr-row-between">
           <p className="ds-type-t4">적용 전략</p>
           <Badge tone={symbolStrategyType === 'trend' ? 'brand' : 'success'} size="md">

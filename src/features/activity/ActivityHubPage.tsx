@@ -294,13 +294,15 @@ export function ActivityHubPage() {
         </button>
       </div>
 
-      <Tab
-        ariaLabel="전략 귀속 구분"
-        items={ATTRIBUTION_TABS}
-        value={tab}
-        onChange={setTab}
-        accent="brand"
-      />
+      <div data-tour-id="activity-tabs">
+        <Tab
+          ariaLabel="전략 귀속 구분"
+          items={ATTRIBUTION_TABS}
+          value={tab}
+          onChange={setTab}
+          accent="brand"
+        />
+      </div>
 
       {error && (
         <NavigatingError
@@ -343,7 +345,7 @@ export function ActivityHubPage() {
       )}
 
       <div className="act-hub-grid">
-        <div className="act-hub-col">
+        <div className="act-hub-col" data-tour-id="activity-summary">
           {tab === 'all' && pnlSummary && (
             <>
               <Card variant="subtle" padding="compact">
@@ -592,7 +594,11 @@ export function ActivityHubPage() {
           )}
         </div>
 
-        <section className="zr-stack-sm act-hub-col" aria-label="세부 기록 메뉴">
+        <section
+          className="zr-stack-sm act-hub-col"
+          aria-label="세부 기록 메뉴"
+          data-tour-id="activity-drilldown-menu"
+        >
           <h2 className="zr-section-title">세부 기록</h2>
           <Card padding="compact">
             <div className="zr-stack-sm">

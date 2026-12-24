@@ -173,19 +173,21 @@ export function AccountsPage() {
         }
       />
 
-      <Tab
-        ariaLabel="계정 모드 선택"
-        value={viewMode}
-        onChange={setViewMode}
-        items={[
-          { value: 'demo', label: '모의 (DEMO)' },
-          {
-            value: 'live',
-            label: '실전 (LIVE)',
-            badge: <span className="zr-live-dot" aria-hidden="true" />,
-          },
-        ]}
-      />
+      <div data-tour-id="accounts-mode-tabs">
+        <Tab
+          ariaLabel="계정 모드 선택"
+          value={viewMode}
+          onChange={setViewMode}
+          items={[
+            { value: 'demo', label: '모의 (DEMO)' },
+            {
+              value: 'live',
+              label: '실전 (LIVE)',
+              badge: <span className="zr-live-dot" aria-hidden="true" />,
+            },
+          ]}
+        />
+      </div>
 
       {errorMsg ? (
         <NavigatingError
@@ -229,7 +231,10 @@ export function AccountsPage() {
           onAction={isAdmin ? () => navigate('/settings/accounts/new') : undefined}
         />
       ) : (
-        <div className={useExchangeColumns ? 'zr-settings-desktop-grid' : 'zr-stack-lg'}>
+        <div
+          className={useExchangeColumns ? 'zr-settings-desktop-grid' : 'zr-stack-lg'}
+          data-tour-id="accounts-list"
+        >
           {visibleExchangeGroups.map(({ ex, items }) => (
             <section key={ex} className="zr-stack-sm" aria-label={formatExchangeLabel(ex)}>
               <h2 className="zr-section-title">{formatExchangeLabel(ex)}</h2>

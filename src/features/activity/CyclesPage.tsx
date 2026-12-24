@@ -124,7 +124,7 @@ export function CyclesPage() {
               description="존 리커버리 사이클이 진행되거나 종료되면 이곳에 표시돼요."
             />
           ) : (
-            <div className="act-ledger-list">
+            <div className="act-ledger-list" data-tour-id="cycles-list">
               {cycles.map((cycle) => {
                 // Bug #3 Fix: safe normalization even when cycle.state is null or undefined
                 const stateMeta = normalizeCycleState(cycle.state);

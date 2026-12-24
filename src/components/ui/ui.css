@@ -882,6 +882,85 @@
   flex-shrink: 0;
 }
 
+.ds-topbar-help {
+  position: relative;
+  isolation: isolate;
+  min-width: var(--ds-component-top-bar-action-size);
+  min-height: var(--ds-component-top-bar-action-size);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ds-radius-full);
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: var(--ds-color-fg-tertiary);
+  flex-shrink: 0;
+  transition:
+    background-color var(--ds-motion-duration-fast) var(--ds-motion-ease-standard),
+    border-color var(--ds-motion-duration-fast) var(--ds-motion-ease-standard),
+    color var(--ds-motion-duration-fast) var(--ds-motion-ease-standard);
+}
+
+.ds-topbar-help:hover {
+  background-color: var(--ds-color-interactive-ghost-hover);
+  color: var(--ds-color-fg-primary);
+}
+
+.ds-topbar-help:active {
+  background-color: var(--ds-color-interactive-ghost-active);
+}
+
+.ds-topbar-help--unseen {
+  background-color: var(--ds-color-bg-subtle);
+  border-color: var(--ds-color-border-subtle);
+  color: var(--ds-color-fg-secondary);
+}
+
+.ds-topbar-help--unseen::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: var(--ds-radius-full);
+  border: 1.5px solid var(--ds-color-border-focus);
+  background-color: var(--ds-color-bg-brand-subtle);
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+  animation: ds-topbar-help-pulse 2.6s var(--ds-motion-ease-standard) infinite;
+}
+
+.ds-topbar-help--unseen:hover {
+  background-color: var(--ds-color-bg-muted);
+  border-color: var(--ds-color-border-default);
+  color: var(--ds-color-fg-primary);
+}
+
+@keyframes ds-topbar-help-pulse {
+  0% {
+    transform: scale(0.96);
+    opacity: 0;
+  }
+  20% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  80% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-topbar-help--unseen::before {
+    animation: none;
+    opacity: 0;
+  }
+}
+
 @media (min-width: 768px) {
   .ds-topbar {
     position: static;

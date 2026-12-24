@@ -538,6 +538,7 @@ button {
 
 /* Scope Pill button */
 .zr-scope-pill {
+  min-width: 0;
   min-height: var(--ds-layout-min-touch-target);
   max-width: 100%;
   padding: var(--ds-space-1-5) var(--ds-space-3);

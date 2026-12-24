@@ -146,8 +146,17 @@ export function LogsPage() {
 
       {activeAccount && (
         <>
-          <div className="zr-row-between" style={{ flexWrap: 'wrap' }}>
-            <div className="act-chip-row" role="group" aria-label="로그 레벨 필터">
+          <div
+            className="zr-row-between"
+            style={{ flexWrap: 'wrap' }}
+            data-tour-id="logs-controls-bar"
+          >
+            <div
+              className="act-chip-row"
+              role="group"
+              aria-label="로그 레벨 필터"
+              data-tour-id="logs-level-chips"
+            >
               {LEVEL_FILTERS.map((level) => (
                 <button
                   key={level}
@@ -160,7 +169,7 @@ export function LogsPage() {
               ))}
             </div>
 
-            <div className="zr-row">
+            <div className="zr-row" data-tour-id="logs-action-controls">
               <Button
                 variant={paused ? 'primary' : 'secondary'}
                 size="sm"
@@ -215,7 +224,7 @@ export function LogsPage() {
               description="새로운 봇 이벤트가 기록되면 이곳에 최신순으로 표시돼요."
             />
           ) : (
-            <div className="act-log-list" role="log" aria-live="off">
+            <div className="act-log-list" role="log" aria-live="off" data-tour-id="logs-list">
               {visibleLogs.map((entry) => (
                 <div key={entry.id} className="act-log-row">
                   <div className="zr-row-between">

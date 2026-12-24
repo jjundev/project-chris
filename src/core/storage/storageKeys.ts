@@ -10,6 +10,7 @@ export const STORAGE_KEYS = {
   INFLECTION_SELECTED_GLOBAL: 'zr_inflection_selected_v1:global',
   UI_PREFERENCES: 'zr_ui_preferences_v1',
   TRADING_CHART_VIEW: 'zr_trading_chart_view_v1',
+  HELPER_TUTORIAL: 'zr_helper_tutorial_v1',
   strategyConfig: (exchange: ExchangeId, mode: TradingMode, accountId?: string | null) =>
     `zr_strategy_config_v3:${exchange}:${mode}:${accountId || 'public'}`,
   basePrincipal: (accountId?: string | null) =>

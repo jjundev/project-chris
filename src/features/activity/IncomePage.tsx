@@ -111,7 +111,7 @@ export function IncomePage() {
       {activeAccount && (
         <>
           {records.length > 0 && (
-            <div className="act-kpi-grid">
+            <div className="act-kpi-grid" data-tour-id="income-summary-grid">
               <Card variant="subtle" padding="compact" className="act-kpi-card">
                 <span className="act-kpi-label">조회 거래 수수료 합계</span>
                 <p className={`act-kpi-value ds-tabular-nums ${getPnlToneClass(summary.commission)}`}>
@@ -138,7 +138,7 @@ export function IncomePage() {
               description="거래 수수료나 펀딩비 정산이 발생하면 이곳에 기록돼요."
             />
           ) : (
-            <div className="act-ledger-list">
+            <div className="act-ledger-list" data-tour-id="income-list">
               {records.map((item) => {
                 const meta = getIncomeTypeMeta(item.income_type);
                 return (

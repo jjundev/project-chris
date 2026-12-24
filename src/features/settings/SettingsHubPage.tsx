@@ -4,13 +4,17 @@ import {
   Activity,
   ArrowLeftRight,
   Bell,
+  Check,
+  Compass,
   KeyRound,
   LogOut,
   MessageSquareText,
   Monitor,
   Moon,
+  RotateCcw,
   ShieldCheck,
   Smartphone,
+  Sparkles,
   Sun,
   User,
   Volume2,
@@ -28,6 +32,16 @@ import { formatExchangeLabel, useScope } from '@/core/scope/ScopeContext';
 import { useTheme, type ThemeMode } from '@/app/ThemeProvider';
 import { useUserPreferences } from '@/core/preferences/UserPreferencesContext';
 import { triggerFeedback, unlockFeedbackAudio } from '@/core/feedback/feedback';
+import {
+  DEEP_SCREEN_CHAPTER_GROUPS,
+  isChapterAccessibleForRole,
+  readHelperTourState,
+  resetDeepScreenGuidesInState,
+  TUTORIAL_CHAPTERS,
+  useOptionalHelperTour,
+  writeHelperTourState,
+  type TutorialChapterId,
+} from '@/features/helper-tour';
 import './settings.css';
 
 const THEME_OPTIONS: Array<{ value: ThemeMode; label: string; icon: typeof Monitor }> = [
@@ -42,7 +56,53 @@ export function SettingsHubPage() {
   const { exchange, mode, activeAccount, openScopeSheet } = useScope();
   const { mode: themeMode, setMode: setThemeMode } = useTheme();
   const { prefs, prefersReducedMotion, hapticsSupported, setPreference } = useUserPreferences();
+  const helperTour = useOptionalHelperTour();
+  const [standaloneTourState, setStandaloneTourState] = useState(readHelperTourState);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const tourState = helperTour ? helperTour.storageState : standaloneTourState;
+
+  const handleStartTourChapter = (chapter: TutorialChapterId, skipWelcome = true) => {
+    triggerFeedback('tap');
+    if (helperTour) {
+      helperTour.startChapter(chapter, { navigateToEntry: true, skipWelcome });
+    } else {
+      navigate(TUTORIAL_CHAPTERS[chapter].entryRoute);
+    }
+  };
+
+  const handleToggleScreenGuides = (enabled: boolean) => {
+    triggerFeedback('tap');
+    if (helperTour) {
+      helperTour.setScreenGuidesEnabled(enabled);
+    } else {
+      setStandaloneTourState((prev) =>
+        writeHelperTourState({ ...prev, screenGuidesEnabled: enabled }),
+      );
+    }
+  };
+
+  const handleResetDeepGuides = () => {
+    triggerFeedback('confirm');
+    if (helperTour) {
+      helperTour.resetDeepScreenGuides();
+    } else {
+      setStandaloneTourState((prev) =>
+        writeHelperTourState(resetDeepScreenGuidesInState(prev)),
+      );
+    }
+  };
+
+  const role = session?.role ?? null;
+  const visibleDeepGroups = DEEP_SCREEN_CHAPTER_GROUPS.map((group) => ({
+    ...group,
+    chapters: group.chapters.filter((id) => isChapterAccessibleForRole(id, role)),
+  })).filter((group) => group.chapters.length > 0);
+  const completedDeepCount = visibleDeepGroups.reduce(
+    (sum, group) =>
+      sum + group.chapters.filter((id) => Boolean(tourState.completedChapters[id])).length,
+    0,
+  );
 
   const handleThemeChange = (next: ThemeMode) => {
     setThemeMode(next);
@@ -114,7 +174,7 @@ export function SettingsHubPage() {
           </Card>
 
           {/* Main Settings Navigation */}
-          <Card variant="elevated" className="zr-settings-menu-card">
+          <Card variant="elevated" className="zr-settings-menu-card" data-tour-id="settings-menu-card">
             <ListRow
               left={
                 <span className="zr-settings-icon-box zr-settings-icon-box--brand" aria-hidden="true">
@@ -190,7 +250,7 @@ export function SettingsHubPage() {
           </Card>
 
           {/* Display & Sensory Preferences Card (local device prefs, Guest + Admin) */}
-          <Card variant="elevated">
+          <Card variant="elevated" data-tour-id="settings-prefs-card">
             <div className="zr-stack-sm">
               <h2 className="zr-section-title">화면·반응 설정</h2>
               <p className="ds-type-caption1 ds-fg-secondary">
@@ -288,6 +348,102 @@ export function SettingsHubPage() {
                     setPreference('hapticsEnabled', next);
                     if (next) triggerFeedback('tap');
                   }}
+                />
+              </div>
+            </div>
+          </Card>
+
+          {/* Helper Mode (App Tutorial) Card */}
+          <Card variant="elevated" data-tour-id="settings-helper-card">
+            <div className="zr-row-between">
+              <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-0-5)' }}>
+                <div className="zr-row">
+                  <span className="zr-settings-icon-box zr-settings-icon-box--brand" aria-hidden="true">
+                    <Sparkles size={18} />
+                  </span>
+                  <h2 className="zr-section-title">헬퍼 모드 (앱 튜토리얼)</h2>
+                </div>
+                <p className="ds-type-caption1 ds-fg-secondary">
+                  처음 사용자를 위한 화면·지표 가이드예요. 언제든 다시 시작할 수 있어요.
+                </p>
+              </div>
+            </div>
+
+            <div className="zr-helper-card-actions">
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<RotateCcw size={15} aria-hidden="true" />}
+                onClick={() => handleStartTourChapter('core', true)}
+              >
+                핵심 투어 다시 시작
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={completedDeepCount === 0}
+                onClick={handleResetDeepGuides}
+              >
+                세부 가이드 기록 초기화
+              </Button>
+            </div>
+
+            <div className="zr-helper-groups">
+              <div className="zr-row-between">
+                <span className="ds-type-caption1 ds-fg-secondary">
+                  화면별 심화 가이드 다시 보기
+                </span>
+                <span className="ds-type-caption2 ds-fg-tertiary ds-tabular-nums">
+                  {completedDeepCount} /{' '}
+                  {visibleDeepGroups.reduce((sum, g) => sum + g.chapters.length, 0)} 완료
+                </span>
+              </div>
+
+              {visibleDeepGroups.map((group) => (
+                <div key={group.id} className="zr-helper-group">
+                  <span className="zr-helper-group-label ds-type-caption2 ds-fg-tertiary">
+                    {group.label}
+                  </span>
+                  <div className="zr-helper-chapter-grid">
+                    {group.chapters.map((chapterId) => {
+                      const meta = TUTORIAL_CHAPTERS[chapterId];
+                      const completed = Boolean(tourState.completedChapters[chapterId]);
+                      return (
+                        <button
+                          key={chapterId}
+                          type="button"
+                          className="zr-helper-chapter-chip"
+                          onClick={() => handleStartTourChapter(chapterId, false)}
+                        >
+                          <Compass size={14} aria-hidden="true" />
+                          <span>{meta.shortLabel}</span>
+                          {completed && (
+                            <span className="zr-helper-chapter-done" aria-label="완료됨">
+                              <Check size={14} aria-hidden="true" />
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="zr-pref-list">
+              <div className="zr-pref-row">
+                <div className="zr-pref-row-left">
+                  <div className="zr-pref-row-copy">
+                    <span className="zr-pref-row-title">심화 화면 첫 방문 가이드</span>
+                    <span className="zr-pref-row-desc">
+                      세부 화면에 처음 들어갈 때 지표·사용법 미니 가이드를 자동으로 띄워요.
+                    </span>
+                  </div>
+                </div>
+                <Switch
+                  checked={tourState.screenGuidesEnabled}
+                  ariaLabel="심화 화면 첫 방문 가이드"
+                  onChange={handleToggleScreenGuides}
                 />
               </div>
             </div>

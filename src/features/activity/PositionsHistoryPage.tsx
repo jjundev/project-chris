@@ -130,7 +130,12 @@ export function PositionsHistoryPage() {
 
       {activeAccount && (
         <>
-          <div className="zr-scroll-x" role="group" aria-label="종목 필터">
+          <div
+            className="zr-scroll-x"
+            role="group"
+            aria-label="종목 필터"
+            data-tour-id="positions-symbol-chips"
+          >
             {symbolChips.map((sym) => (
               <button
                 key={sym}
@@ -154,7 +159,7 @@ export function PositionsHistoryPage() {
               description="포지션이 청산되면 방향별 수익 기록이 이곳에 쌓여요."
             />
           ) : (
-            <div className="act-ledger-list">
+            <div className="act-ledger-list" data-tour-id="positions-list">
               {filteredRecords.map((item) => {
                 const hasPrices = Boolean(
                   item.entry_price &&

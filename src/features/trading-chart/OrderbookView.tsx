@@ -122,8 +122,12 @@ export function OrderbookView({ symbol, compact = false, onOpenFullScreen }: Ord
   }
 
   return (
-    <div className="zr-orderbook" aria-label={`${normalizedSymbol} 호가창`}>
-      <div className="zr-orderbook-header">
+    <div
+      className="zr-orderbook"
+      aria-label={`${normalizedSymbol} 호가창`}
+      data-tour-id="orderbook-root"
+    >
+      <div className="zr-orderbook-header" data-tour-id="orderbook-levels">
         <div className="zr-row">
           <span className="ds-type-caption1 ds-fg-secondary">
             매도·매수 상위 {maxLevels}호가
@@ -210,7 +214,7 @@ export function OrderbookView({ symbol, compact = false, onOpenFullScreen }: Ord
           </div>
 
           {/* Center Spread & Mark Price */}
-          <div className="zr-orderbook-spread">
+          <div className="zr-orderbook-spread" data-tour-id="orderbook-spread">
             <div className="zr-row">
               <span className="ds-type-caption2 ds-fg-tertiary">현재 마크가</span>
               <PriceFlash

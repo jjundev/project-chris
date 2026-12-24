@@ -161,7 +161,7 @@ export function AnalyticsPage() {
 
       {pnlSummary && (
         <>
-          <div className="act-kpi-grid act-kpi-grid--four">
+          <div className="act-kpi-grid act-kpi-grid--four" data-tour-id="analytics-kpi-grid">
             <Card variant="elevated" padding="compact" className="act-kpi-card">
               <span className="act-kpi-label">총 순손익</span>
               {pnlSummary.total_net_pnl === null ? (
@@ -216,7 +216,7 @@ export function AnalyticsPage() {
             </Card>
           </div>
 
-          <Card variant="elevated">
+          <Card variant="elevated" data-tour-id="analytics-contrib-card">
             <div className="zr-row-between">
               <div className="zr-stack-sm" style={{ gap: 'var(--ds-space-0-5)' }}>
                 <h2 className="zr-section-title">종목별 손익 기여도</h2>

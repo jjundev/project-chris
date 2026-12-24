@@ -1637,13 +1637,15 @@ export function SymbolDetailPage() {
       </section>
 
       {/* Toss-style Underline Sub-Tabs: 차트 | 전략 | 호가 | 체결 */}
-      <Tab
-        items={SYMBOL_TABS}
-        value={activeTab}
-        onChange={handleChangeTab}
-        ariaLabel="종목 상세 섹션"
-        className="zr-symbol-tabs"
-      />
+      <div data-tour-id="symbol-detail-tabs">
+        <Tab
+          items={SYMBOL_TABS}
+          value={activeTab}
+          onChange={handleChangeTab}
+          ariaLabel="종목 상세 섹션"
+          className="zr-symbol-tabs"
+        />
+      </div>
 
       {/* Tab 1: Chart (kept mounted to preserve chart instance & zoom state, #15) */}
       <div
@@ -1707,6 +1709,7 @@ export function SymbolDetailPage() {
 
         {/* Borderless Full-Bleed Chart Canvas Stage */}
         <div
+          data-tour-id="symbol-chart-area"
           className={`zr-chart-stage ${detailedChart ? 'zr-chart-stage--detailed' : ''}`.trim()}
           data-chart-type={chartType}
           data-detailed-chart={detailedChart ? 'true' : 'false'}
@@ -1824,7 +1827,11 @@ export function SymbolDetailPage() {
         </div>
 
         {/* Toss-style Bottom Control Bar: Reset | 1m 5m 15m 1h 4h 1d | Candle↔Line Toggle */}
-        <div className="zr-chart-bottom-bar" data-testid="chart-bottom-bar">
+        <div
+          className="zr-chart-bottom-bar"
+          data-testid="chart-bottom-bar"
+          data-tour-id="symbol-chart-controls"
+        >
           <button
             type="button"
             className="zr-chart-icon-btn"

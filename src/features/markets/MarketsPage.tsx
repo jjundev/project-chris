@@ -783,7 +783,7 @@ export function MarketsPage() {
   return (
     <div className="zr-markets-page">
       {/* Top Header */}
-      <div className="zr-markets-header">
+      <div className="zr-markets-header" data-tour-id="markets-header-and-tabs">
         <h1 className="ds-type-t2">종목</h1>
         <div className="zr-markets-header-actions">
           <Button
@@ -811,7 +811,7 @@ export function MarketsPage() {
       </div>
 
       {/* Search Field + Quick Chips */}
-      <div className="zr-stack-sm">
+      <div className="zr-stack-sm" data-tour-id="markets-search">
         <TextField
           aria-label="종목 검색"
           placeholder="종목·한글 별칭 검색 (예: 엔비디아, 금, BTC)"

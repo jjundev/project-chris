@@ -264,6 +264,7 @@ export function FillsPage() {
           <Button
             variant="secondary"
             size="sm"
+            data-tour-id="fills-filter-btn"
             leftIcon={<Filter size={15} aria-hidden="true" />}
             onClick={openFilterSheet}
           >
@@ -307,7 +308,11 @@ export function FillsPage() {
 
       {activeAccount && (
         <>
-          <div className="act-subtotal-strip" aria-label="현재 페이지 합계">
+          <div
+            className="act-subtotal-strip"
+            aria-label="현재 페이지 합계"
+            data-tour-id="fills-subtotal-strip"
+          >
             <div className="act-meta-item">
               <span className="act-meta-label">표시 건수</span>
               <span className="act-meta-value ds-tabular-nums">{subtotal.count}건</span>
@@ -340,7 +345,7 @@ export function FillsPage() {
               description="필터를 초기화하거나 다른 기간을 확인해 보세요."
             />
           ) : (
-            <div className="act-ledger-list">
+            <div className="act-ledger-list" data-tour-id="fills-list">
               {items.map((fill) => {
                 const unconfirmed = isFillNetUnconfirmed(fill);
                 return (

@@ -33,15 +33,21 @@ export function SymbolFillsPanel({
 
   if (!activeAccount) {
     return (
-      <EmptyState
-        title="연결된 계좌가 없어요"
-        description="상단 계좌 범위에서 계좌를 선택하면 종목 체결 내역을 확인할 수 있어요."
-      />
+      <div className="zr-tab-panel" data-tour-id="symbol-fills-panel">
+        <EmptyState
+          title="연결된 계좌가 없어요"
+          description="상단 계좌 범위에서 계좌를 선택하면 종목 체결 내역을 확인할 수 있어요."
+        />
+      </div>
     );
   }
 
   return (
-    <div className="zr-stack-md zr-tab-panel" data-testid="symbol-fills-panel">
+    <div
+      className="zr-stack-md zr-tab-panel"
+      data-testid="symbol-fills-panel"
+      data-tour-id="symbol-fills-panel"
+    >
       <div className="zr-row-between">
         <p className="ds-type-t4">최근 체결</p>
         {fills.length > 0 && (
@@ -52,12 +58,18 @@ export function SymbolFillsPanel({
       </div>
 
       {recentFills.length === 0 ? (
-        <EmptyState
-          title="최근 체결 내역이 없어요"
-          description="이 종목에서 봇 진입이나 익절이 발생하면 이곳에 바로 표시돼요."
-        />
+        <div data-tour-id="symbol-fills-list">
+          <EmptyState
+            title="최근 체결 내역이 없어요"
+            description="이 종목에서 봇 진입이나 익절이 발생하면 이곳에 바로 표시돼요."
+          />
+        </div>
       ) : (
-        <ul className="zr-fills-list" aria-label="종목 최근 체결 내역">
+        <ul
+          className="zr-fills-list"
+          aria-label="종목 최근 체결 내역"
+          data-tour-id="symbol-fills-list"
+        >
           {recentFills.map((fill) => {
             const pnlRaw = fill.net_realized_pnl ?? fill.realized_pnl;
             const hasPnl = fill.action_type === 'CLOSE' && isValidNumeric(pnlRaw);
@@ -109,15 +121,17 @@ export function SymbolFillsPanel({
         </ul>
       )}
 
-      <Button
-        variant="secondary"
-        size="md"
-        fullWidth
-        rightIcon={<ArrowUpRight size={16} aria-hidden="true" />}
-        onClick={onOpenAllFills}
-      >
-        전체 체결 내역 보기
-      </Button>
+      <div data-tour-id="symbol-fills-all-btn">
+        <Button
+          variant="secondary"
+          size="md"
+          fullWidth
+          rightIcon={<ArrowUpRight size={16} aria-hidden="true" />}
+          onClick={onOpenAllFills}
+        >
+          전체 체결 내역 보기
+        </Button>
+      </div>
     </div>
   );
 }

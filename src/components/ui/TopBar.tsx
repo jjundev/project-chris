@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronLeft } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { ChevronLeft, HelpCircle } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useOptionalNavigationHistory } from '@/app/NavigationHistoryContext';
+import { triggerFeedback } from '@/core/feedback/feedback';
+import { useOptionalHelperTour } from '@/features/helper-tour/HelperTourContext';
+import { resolveSpecialistChapterForPath } from '@/features/helper-tour/tourScripts';
 
 export interface TopBarProps {
   title: React.ReactNode;
@@ -10,6 +13,8 @@ export interface TopBarProps {
   backTo?: string;
   right?: React.ReactNode;
   className?: string;
+  /** Set to true to hide the automatic contextual guide button on sub-screens. */
+  hideHelpButton?: boolean;
 }
 
 export function TopBar({
@@ -19,9 +24,12 @@ export function TopBar({
   backTo,
   right,
   className = '',
+  hideHelpButton = false,
 }: TopBarProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const navHistory = useOptionalNavigationHistory();
+  const helperTour = useOptionalHelperTour();
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -45,6 +53,25 @@ export function TopBar({
       return;
     }
     navigate(-1);
+  };
+
+  const helpChapter =
+    variant === 'sub' && !hideHelpButton && helperTour
+      ? resolveSpecialistChapterForPath(location.pathname, location.search)
+      : null;
+  const showHelpButton = Boolean(
+    helpChapter && helperTour && helperTour.canStartChapter(helpChapter),
+  );
+  const isHelpUnseen = Boolean(
+    helpChapter &&
+      helperTour &&
+      !helperTour.storageState.completedChapters[helpChapter],
+  );
+
+  const handleOpenHelp = () => {
+    if (!helpChapter || !helperTour) return;
+    triggerFeedback('tap');
+    helperTour.startChapter(helpChapter);
   };
 
   return (
@@ -74,7 +101,23 @@ export function TopBar({
           )}
         </h1>
       </div>
-      {right && <div className="ds-topbar-right">{right}</div>}
+      {(right || showHelpButton) && (
+        <div className="ds-topbar-right">
+          {right}
+          {showHelpButton && (
+            <button
+              type="button"
+              className={`ds-topbar-help ${isHelpUnseen ? 'ds-topbar-help--unseen' : ''}`.trim()}
+              data-help-unseen={isHelpUnseen ? 'true' : 'false'}
+              aria-label="이 화면 가이드 보기"
+              title="이 화면 가이드 보기"
+              onClick={handleOpenHelp}
+            >
+              <HelpCircle size={19} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
     </header>
   );
 }

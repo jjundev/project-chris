@@ -496,7 +496,7 @@ export function StrategySettingsPage() {
 
           {/* Capital & Total Units + Ticker Union Grid */}
           <div className="zr-settings-desktop-grid">
-            <Card variant="elevated">
+            <Card variant="elevated" data-tour-id="strategy-capital-card">
               <div className="zr-row-between">
                 <h2 className="zr-section-title">운용 자본 및 유닛</h2>
                 <span className="ds-type-caption1 ds-fg-secondary ds-tabular-nums">
@@ -640,7 +640,11 @@ export function StrategySettingsPage() {
             </Card>
 
             {/* Ticker Union List */}
-            <section className="zr-stack-sm" aria-label="종목별 전략 배분">
+            <section
+              className="zr-stack-sm"
+              aria-label="종목별 전략 배분"
+              data-tour-id="strategy-symbol-list"
+            >
               <div className="zr-row-between">
                 <h2 className="zr-section-title">종목별 전략 ({symbolOrder.length})</h2>
                 <span className="ds-type-caption1 ds-fg-tertiary">

@@ -1345,7 +1345,11 @@ export function InflectionPage() {
       />
 
       {/* Compact Control Strip (collapsed to 1-row summary + toggle on mobile <768px) */}
-      <section className="inf-controls" aria-label="변곡점 차트 설정">
+      <section
+        className="inf-controls"
+        aria-label="변곡점 차트 설정"
+        data-tour-id="inflection-controls-bar"
+      >
         <div className="inf-mobile-bar">
           <span
             className="inf-mobile-summary ds-tabular-nums"
@@ -1395,7 +1399,12 @@ export function InflectionPage() {
               </div>
             </div>
 
-            <div className="inf-control-group" role="group" aria-label="스케일 모드 선택">
+            <div
+              className="inf-control-group"
+              role="group"
+              aria-label="스케일 모드 선택"
+              data-tour-id="inflection-scale-controls"
+            >
               <div className="inf-seg-group">
                 <button
                   type="button"
@@ -1434,7 +1443,12 @@ export function InflectionPage() {
               </div>
             </div>
 
-            <div className="inf-control-group" role="group" aria-label="변곡 민감도 선택">
+            <div
+              className="inf-control-group"
+              role="group"
+              aria-label="변곡 민감도 선택"
+              data-tour-id="inflection-pivot-controls"
+            >
               <div className="inf-seg-group">
                 {WINDOW_OPTIONS.map((opt) => (
                   <button
@@ -1572,7 +1586,11 @@ export function InflectionPage() {
           onAction={() => void loadCandlesForSymbols(selectedSymbols, true)}
         />
       ) : (
-        <section className="inf-chart-card" aria-label="변곡점 비교 차트">
+        <section
+          className="inf-chart-card"
+          aria-label="변곡점 비교 차트"
+          data-tour-id="inflection-chart-area"
+        >
           <div className="inf-chart-toolbar">
             <div className="inf-chart-meta">
               <InflectionWaveIcon size={16} />

@@ -9,6 +9,7 @@ import { usePullToRefresh } from '@/app/usePullToRefresh';
 import {
   Activity,
   ChevronDown,
+  HelpCircle,
   Home,
   LineChart,
   LogOut,
@@ -27,15 +28,45 @@ import { formatExchangeLabel, useScope } from '@/core/scope/ScopeContext';
 import { ScopeSheet } from '@/core/scope/ScopeSheet';
 import { useKstClock, useMarks } from '@/core/realtime/MarksContext';
 import { triggerFeedback } from '@/core/feedback/feedback';
+import {
+  HelperTourOverlay,
+  HelperTourProvider,
+  resolveRootTabChapterForPath,
+  useOptionalHelperTour,
+} from '@/features/helper-tour';
 
 const ROOT_TABS = [
-  { to: '/home', label: '홈', icon: Home },
-  { to: '/markets', label: '종목', icon: LineChart },
-  { to: '/activity', label: '기록', icon: Activity },
-  { to: '/settings', label: '관리', icon: Settings },
+  { to: '/home', label: '홈', icon: Home, tourId: 'nav-home' },
+  { to: '/markets', label: '종목', icon: LineChart, tourId: 'nav-markets' },
+  { to: '/activity', label: '기록', icon: Activity, tourId: 'nav-activity' },
+  { to: '/settings', label: '관리', icon: Settings, tourId: 'nav-settings' },
 ] as const;
 
 const ROOT_TAB_PATHS = new Set<string>(ROOT_TABS.map((t) => t.to));
+
+function RootTabHelpButton({ pathname }: { pathname: string }) {
+  const helperTour = useOptionalHelperTour();
+  const chapter = resolveRootTabChapterForPath(pathname);
+  if (!helperTour || !chapter || !helperTour.canStartChapter(chapter)) return null;
+
+  const isUnseen = !helperTour.storageState.completedChapters[chapter];
+
+  return (
+    <button
+      type="button"
+      className={`ds-topbar-help ${isUnseen ? 'ds-topbar-help--unseen' : ''}`.trim()}
+      data-help-unseen={isUnseen ? 'true' : 'false'}
+      aria-label="이 화면 가이드 보기"
+      title="이 화면 가이드 보기"
+      onClick={() => {
+        triggerFeedback('tap');
+        helperTour.startChapter(chapter);
+      }}
+    >
+      <HelpCircle size={19} aria-hidden="true" />
+    </button>
+  );
+}
 
 export function AppShell() {
   const location = useLocation();
@@ -117,6 +148,7 @@ export function AppShell() {
   const scopeLabel = `${exchangeLabel} ${modeLabel} ${accountDisplayLabel}`;
 
   return (
+    <HelperTourProvider>
     <div className="zr-shell">
       <header
         className={`zr-shell-header ${!isRootTab ? 'zr-shell-header--sub' : ''}`.trim()}
@@ -124,6 +156,7 @@ export function AppShell() {
         <div className="zr-shell-header-inner">
           <button
             type="button"
+            data-tour-id="scope-pill"
             className={`zr-scope-pill ${isLive ? 'zr-scope-pill--live' : ''}`.trim()}
             onClick={() => {
               triggerFeedback('tap');
@@ -141,10 +174,11 @@ export function AppShell() {
           </button>
 
           <nav className="zr-shell-nav-desktop" aria-label="주요 메뉴">
-            {ROOT_TABS.map(({ to, label, icon: Icon }) => (
+            {ROOT_TABS.map(({ to, label, icon: Icon, tourId }) => (
               <NavLink
                 key={to}
                 to={to}
+                data-tour-id={tourId}
                 onClick={() => triggerFeedback('tap')}
                 className={({ isActive }) =>
                   `zr-shell-nav-link ${
@@ -188,6 +222,7 @@ export function AppShell() {
             <Badge tone={isAdmin ? 'brand' : 'neutral'}>
               {isAdmin ? '관리자' : isGuest ? '조회 전용' : '세션'}
             </Badge>
+            {isRootTab && <RootTabHelpButton pathname={location.pathname} />}
             {!isLocal && (
               <Button
                 variant="ghost"
@@ -308,10 +343,11 @@ export function AppShell() {
               }
             >
               <span className="zr-bottom-nav-indicator" aria-hidden="true" />
-              {ROOT_TABS.map(({ to, label, icon: Icon }) => (
+              {ROOT_TABS.map(({ to, label, icon: Icon, tourId }) => (
                 <NavLink
                   key={to}
                   to={to}
+                  data-tour-id={tourId}
                   onClick={(event) => {
                     triggerFeedback('tap');
                     if (
@@ -341,6 +377,8 @@ export function AppShell() {
       )}
 
       <ScopeSheet />
+      <HelperTourOverlay />
     </div>
+    </HelperTourProvider>
   );
 }

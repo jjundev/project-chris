@@ -191,7 +191,11 @@ export function HealthPage() {
 
       {activeAccount && (
         <>
-          <div className="act-status-grid" aria-label="핵심 시스템 상태">
+          <div
+            className="act-status-grid"
+            aria-label="핵심 시스템 상태"
+            data-tour-id="health-status-grid"
+          >
             <Card variant="elevated" padding="compact" className="act-kpi-card">
               <span className="act-kpi-label">엔진</span>
               <div className="zr-row-between">
@@ -228,13 +232,15 @@ export function HealthPage() {
             </Card>
           </div>
 
-          <Tab
-            ariaLabel="시스템 점검 메뉴"
-            items={HEALTH_TABS}
-            value={tab}
-            onChange={setTab}
-            accent="brand"
-          />
+          <div data-tour-id="health-tabs">
+            <Tab
+              ariaLabel="시스템 점검 메뉴"
+              items={HEALTH_TABS}
+              value={tab}
+              onChange={setTab}
+              accent="brand"
+            />
+          </div>
 
           {loading && !reconciliation && (
             <SkeletonStatus label="원장 대조 결과를 불러오고 있어요">
@@ -267,7 +273,7 @@ export function HealthPage() {
                   description="봇이 종목을 관찰하기 시작하면 거래소 원장 대조 결과가 표시돼요."
                 />
               ) : (
-                <div className="act-ledger-list">
+                <div className="act-ledger-list" data-tour-id="health-recon-list">
                   {reconItems.map((item) => {
                     const mismatch = isItemMismatch(item);
                     const reasons = item.details?.reasons ?? [];
