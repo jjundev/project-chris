@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import {
   resolveRouteTransition,
   type RouteTransitionKind,
 } from '@/app/routeTransition';
+import { isPullToRefreshEnabledPath } from '@/app/pullToRefresh';
+import { usePullToRefresh } from '@/app/usePullToRefresh';
 import {
   Activity,
   ChevronDown,
   Home,
   LineChart,
   LogOut,
+  RefreshCw,
   Settings,
 } from 'lucide-react';
 import { Badge, Button, Card } from '@/components/ui';
@@ -22,7 +25,7 @@ import {
 } from '@/core/network/livePolicy';
 import { formatExchangeLabel, useScope } from '@/core/scope/ScopeContext';
 import { ScopeSheet } from '@/core/scope/ScopeSheet';
-import { useKstClock } from '@/core/realtime/MarksContext';
+import { useKstClock, useMarks } from '@/core/realtime/MarksContext';
 import { triggerFeedback } from '@/core/feedback/feedback';
 
 const ROOT_TABS = [
@@ -38,9 +41,11 @@ export function AppShell() {
   const location = useLocation();
   const navigationType = useNavigationType();
   const { isAdmin, isGuest, isLocal, logout } = useAuth();
-  const { exchange, mode, activeAccount, openScopeSheet } = useScope();
+  const { exchange, mode, activeAccount, openScopeSheet, refreshAccounts } = useScope();
+  const { refreshMarks } = useMarks();
   const kstClock = useKstClock();
   const [schemaWarning, setSchemaWarning] = useState<LiveSchemaWarningDetail | null>(null);
+  const [refreshEpoch, setRefreshEpoch] = useState(0);
   const [routeTransition, setRouteTransition] = useState<{
     pathname: string;
     kind: RouteTransitionKind;
@@ -59,6 +64,32 @@ export function AppShell() {
       ),
     });
   }
+
+  const ptrEnabled = isPullToRefreshEnabledPath(location.pathname);
+
+  const handlePullRefresh = useCallback(async () => {
+    setRouteTransition((prev) => ({ pathname: prev.pathname, kind: 'fade' }));
+    setRefreshEpoch((prev) => prev + 1);
+    await Promise.allSettled([refreshAccounts(), refreshMarks()]);
+  }, [refreshAccounts, refreshMarks]);
+
+  const {
+    phase: ptrPhase,
+    pullDistance: ptrPullDistance,
+    progress: ptrProgress,
+  } = usePullToRefresh({
+    enabled: ptrEnabled,
+    onRefresh: handlePullRefresh,
+  });
+
+  useEffect(() => {
+    if (!ptrEnabled || typeof document === 'undefined') return;
+    const prevOverscrollY = document.documentElement.style.overscrollBehaviorY;
+    document.documentElement.style.overscrollBehaviorY = 'contain';
+    return () => {
+      document.documentElement.style.overscrollBehaviorY = prevOverscrollY;
+    };
+  }, [ptrEnabled]);
 
   const isRootTab = ROOT_TAB_PATHS.has(location.pathname);
   const isLive = mode === 'live';
@@ -170,31 +201,87 @@ export function AppShell() {
         ]
           .filter(Boolean)
           .join(' ')}
+        data-ptr-enabled={ptrEnabled ? 'true' : 'false'}
+        data-ptr-phase={ptrPhase}
       >
-        {schemaWarning && (
-          <div style={{ marginBottom: 'var(--ds-space-3)' }} role="status" aria-live="polite">
-            <Card variant="subtle" padding="compact">
-              <div className="zr-row-between">
-                <p className="ds-type-caption1 ds-fg-secondary">
-                  일부 항목을 원본 응답 형식으로 확인하지 못했어요. 화면은 안전한 기본값으로 표시 중이에요.
-                </p>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSchemaWarning(null)}
-                >
-                  닫기
-                </Button>
-              </div>
-            </Card>
+        {ptrEnabled && (
+          <div
+            className={`zr-ptr-indicator ${ptrPhase !== 'idle' ? 'zr-ptr-indicator--visible' : ''} ${
+              ptrPhase === 'ready' || ptrPhase === 'refreshing'
+                ? 'zr-ptr-indicator--active'
+                : ''
+            }`.trim()}
+            style={
+              ptrPhase !== 'idle'
+                ? {
+                    opacity: ptrPhase === 'refreshing' ? 1 : Math.min(1, ptrProgress * 1.25),
+                    transform: `translate3d(-50%, ${Math.max(0, ptrPullDistance - 44)}px, 0)`,
+                  }
+                : undefined
+            }
+            role="status"
+            aria-live="polite"
+            aria-hidden={ptrPhase === 'idle'}
+          >
+            <div className="zr-ptr-pill">
+              <RefreshCw
+                size={16}
+                aria-hidden="true"
+                className={`zr-ptr-icon ${
+                  ptrPhase === 'refreshing' ? 'zr-ptr-icon--spinning' : ''
+                }`.trim()}
+                style={
+                  ptrPhase === 'pulling' || ptrPhase === 'ready'
+                    ? { transform: `rotate(${Math.round(ptrProgress * 180)}deg)` }
+                    : undefined
+                }
+              />
+              <span className="ds-type-caption1">
+                {ptrPhase === 'refreshing'
+                  ? '새로고침 중...'
+                  : ptrPhase === 'ready'
+                    ? '놓으면 새로고침'
+                    : '당겨서 새로고침'}
+              </span>
+            </div>
           </div>
         )}
         <div
-          key={location.pathname}
-          className={`zr-route-stage zr-route-stage--${routeTransition.kind}`}
-          data-route-transition={routeTransition.kind}
+          className={`zr-ptr-content ${
+            ptrPhase === 'idle' || ptrPhase === 'refreshing' ? 'zr-ptr-content--settling' : ''
+          }`.trim()}
+          style={
+            ptrPullDistance > 0
+              ? { transform: `translate3d(0, ${ptrPullDistance}px, 0)` }
+              : undefined
+          }
         >
-          <Outlet />
+          {schemaWarning && (
+            <div style={{ marginBottom: 'var(--ds-space-3)' }} role="status" aria-live="polite">
+              <Card variant="subtle" padding="compact">
+                <div className="zr-row-between">
+                  <p className="ds-type-caption1 ds-fg-secondary">
+                    일부 항목을 원본 응답 형식으로 확인하지 못했어요. 화면은 안전한 기본값으로 표시 중이에요.
+                  </p>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSchemaWarning(null)}
+                  >
+                    닫기
+                  </Button>
+                </div>
+              </Card>
+            </div>
+          )}
+          <div
+            key={`${location.pathname}:${refreshEpoch}`}
+            className={`zr-route-stage zr-route-stage--${routeTransition.kind}`}
+            data-route-transition={routeTransition.kind}
+            data-refresh-epoch={refreshEpoch}
+          >
+            <Outlet />
+          </div>
         </div>
       </main>
 

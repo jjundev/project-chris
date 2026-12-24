@@ -12,6 +12,7 @@ interface MarksContextValue {
   getMark: (symbol: string) => MarketMark | null;
   isMarkFresh: (mark: MarketMark | null, nowMs?: number) => boolean;
   upsertLiveMark: (mark: MarketMark) => void;
+  refreshMarks: () => Promise<void>;
 }
 
 const MarksContext = createContext<MarksContextValue | null>(null);
@@ -32,6 +33,7 @@ export function MarksProvider({ children }: { children: React.ReactNode }) {
   // rAF batched buffer for high-frequency mark WS updates
   const pendingRef = useRef<Record<string, MarketMark>>({});
   const rafRef = useRef<number | null>(null);
+  const fetchSeqRef = useRef(0);
 
   const flushPending = useCallback(() => {
     rafRef.current = null;
@@ -60,60 +62,64 @@ export function MarksProvider({ children }: { children: React.ReactNode }) {
     [flushPending],
   );
 
+  const refreshMarks = useCallback(async () => {
+    if (status !== 'authenticated' || !accountId) {
+      return;
+    }
+    const seq = ++fetchSeqRef.current;
+    try {
+      const data = await api.get<{ marks: Record<string, MarketMark> }>(
+        `/api/accounts/${encodeURIComponent(accountId)}/market-marks?mode=${mode}`,
+      );
+      if (seq !== fetchSeqRef.current || !data?.marks) return;
+      const nowMs = Date.now();
+      setMarks((prev) => {
+        const next = { ...prev };
+        for (const [sym, item] of Object.entries(data.marks)) {
+          const cur = prev[sym];
+          // Only overwrite if REST timestamp is at least as fresh as live WS mark
+          if (!cur || item.exchange_time >= cur.exchange_time) {
+            next[sym] = {
+              ...item,
+              received_at: nowMs,
+            };
+          }
+        }
+        return next;
+      });
+    } catch {
+      // Keep last known marks on transient poll failure
+    }
+  }, [status, api, mode, accountId]);
+
   // Global 4s `/api/accounts/{id}/market-marks` poller
   useEffect(() => {
     if (status !== 'authenticated' || !accountId) {
+      fetchSeqRef.current += 1;
       setMarks({});
       return;
     }
 
-    let cancelled = false;
-    const fetchMarks = async () => {
-      try {
-        const data = await api.get<{ marks: Record<string, MarketMark> }>(
-          `/api/accounts/${encodeURIComponent(accountId)}/market-marks?mode=${mode}`,
-        );
-        if (cancelled || !data?.marks) return;
-        const nowMs = Date.now();
-        setMarks((prev) => {
-          const next = { ...prev };
-          for (const [sym, item] of Object.entries(data.marks)) {
-            const cur = prev[sym];
-            // Only overwrite if REST timestamp is at least as fresh as live WS mark
-            if (!cur || item.exchange_time >= cur.exchange_time) {
-              next[sym] = {
-                ...item,
-                received_at: nowMs,
-              };
-            }
-          }
-          return next;
-        });
-      } catch {
-        // Keep last known marks on transient poll failure
-      }
-    };
-
-    void fetchMarks();
+    void refreshMarks();
     const pollId = window.setInterval(() => {
-      void fetchMarks();
+      void refreshMarks();
     }, POLL_MARKS_MS);
 
     return () => {
-      cancelled = true;
+      fetchSeqRef.current += 1;
       window.clearInterval(pollId);
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
     };
-  }, [status, api, mode, accountId]);
+  }, [status, accountId, refreshMarks]);
 
   const getMark = useCallback((symbol: string) => marks[symbol.toUpperCase()] ?? null, [marks]);
 
   const value = useMemo<MarksContextValue>(
-    () => ({ marks, getMark, isMarkFresh, upsertLiveMark }),
-    [marks, getMark, upsertLiveMark],
+    () => ({ marks, getMark, isMarkFresh, upsertLiveMark, refreshMarks }),
+    [marks, getMark, upsertLiveMark, refreshMarks],
   );
 
   return <MarksContext.Provider value={value}>{children}</MarksContext.Provider>;

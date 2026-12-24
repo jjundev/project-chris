@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@/app/ThemeProvider';
 import { ToastProvider } from '@/components/ui';
@@ -312,5 +312,101 @@ describe('Phase 3 full routed app integration', () => {
       expect(screen.getByRole('heading', { name: '거래소 계정 관리' })).toBeInTheDocument();
     });
     expect(getTransition()).toBe('modal-dismiss');
+  });
+
+  it('supports pull-to-refresh on /home and disables it on /settings', async () => {
+    const requestedUrls: string[] = [];
+    const spyingTransport: FetchTransport = async (input, init) => {
+      const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      requestedUrls.push(urlStr);
+      return mockFetchTransport(input, init);
+    };
+    setCustomFetchTransport(spyingTransport);
+
+    setMockSession({
+      role: 'admin',
+      username: 'admin',
+      local: false,
+      csrf: 'admin-csrf',
+    });
+
+    Object.defineProperty(window, 'scrollY', { value: 0, writable: true, configurable: true });
+    Object.defineProperty(document.documentElement, 'scrollTop', {
+      value: 0,
+      writable: true,
+      configurable: true,
+    });
+
+    const { container } = renderRoutedApp(['/home']);
+    await waitFor(() => {
+      expect(screen.getByText('실현 순손익')).toBeInTheDocument();
+    });
+
+    const mainEl = container.querySelector('main');
+    expect(mainEl?.getAttribute('data-ptr-enabled')).toBe('true');
+    expect(container.querySelector('.zr-route-stage')?.getAttribute('data-refresh-epoch')).toBe('0');
+
+    const dashboardCountBefore = requestedUrls.filter((u) => u.includes('/dashboard')).length;
+    const marksCountBefore = requestedUrls.filter((u) => u.includes('/market-marks')).length;
+
+    const sendTouch = (
+      type: 'touchstart' | 'touchmove' | 'touchend',
+      target: Element,
+      clientY: number,
+    ) => {
+      const touch = {
+        identifier: 0,
+        target,
+        clientX: 120,
+        clientY,
+      } as unknown as Touch;
+      const evt = new Event(type, { bubbles: true, cancelable: true }) as TouchEvent;
+      Object.defineProperty(evt, 'touches', { value: type === 'touchend' ? [] : [touch] });
+      Object.defineProperty(evt, 'changedTouches', { value: [touch] });
+      target.dispatchEvent(evt);
+    };
+
+    const stageEl = container.querySelector('.zr-route-stage')!;
+    act(() => {
+      sendTouch('touchstart', stageEl, 60);
+      sendTouch('touchmove', stageEl, 340);
+      sendTouch('touchend', stageEl, 340);
+    });
+
+    await waitFor(() => {
+      expect(container.querySelector('.zr-route-stage')?.getAttribute('data-refresh-epoch')).toBe('1');
+    });
+    expect(container.querySelector('.zr-route-stage')?.getAttribute('data-route-transition')).toBe('fade');
+    await waitFor(() => {
+      expect(requestedUrls.filter((u) => u.includes('/dashboard')).length).toBeGreaterThan(
+        dashboardCountBefore,
+      );
+      expect(requestedUrls.filter((u) => u.includes('/market-marks')).length).toBeGreaterThan(
+        marksCountBefore,
+      );
+    });
+
+    // Wait for indicator to settle back to idle before navigating
+    await waitFor(() => {
+      expect(container.querySelector('main')?.getAttribute('data-ptr-phase')).toBe('idle');
+    });
+
+    // Navigate to /settings (관리 탭) -> PTR must be disabled
+    const desktopNav = screen.getByRole('navigation', { name: '주요 메뉴' });
+    fireEvent.click(within(desktopNav).getByRole('link', { name: '관리' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: '관리' })).toBeInTheDocument();
+    });
+
+    expect(container.querySelector('main')?.getAttribute('data-ptr-enabled')).toBe('false');
+
+    const settingsStage = container.querySelector('.zr-route-stage')!;
+    act(() => {
+      sendTouch('touchstart', settingsStage, 60);
+      sendTouch('touchmove', settingsStage, 340);
+      sendTouch('touchend', settingsStage, 340);
+    });
+
+    expect(container.querySelector('.zr-route-stage')?.getAttribute('data-refresh-epoch')).toBe('1');
   });
 });

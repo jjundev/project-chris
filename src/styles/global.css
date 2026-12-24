@@ -251,6 +251,7 @@ button {
 }
 
 .zr-shell-main {
+  position: relative;
   flex: 1;
   width: 100%;
   margin: 0 auto;
@@ -594,5 +595,77 @@ button {
 @media (prefers-reduced-motion: reduce) {
   .zr-route-stage {
     animation: none;
+  }
+}
+
+/* Pull-to-refresh indicator & content wrapper (GPU-only) */
+.zr-ptr-indicator {
+  position: absolute;
+  top: var(--ds-space-2);
+  left: 50%;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(-50%, -36px, 0);
+  transition: opacity 140ms var(--ds-motion-ease-standard);
+}
+
+.zr-ptr-indicator--visible {
+  opacity: 1;
+}
+
+.zr-ptr-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1-5);
+  padding: var(--ds-space-1-5) var(--ds-space-3);
+  border-radius: var(--ds-radius-full);
+  background-color: var(--ds-color-bg-elevated);
+  border: 1px solid var(--ds-color-border-default);
+  color: var(--ds-color-fg-secondary);
+  font-weight: var(--ds-font-weight-medium);
+  white-space: nowrap;
+}
+
+.zr-ptr-indicator--active .zr-ptr-pill {
+  border-color: var(--ds-color-border-brand);
+  color: var(--ds-color-fg-brand);
+}
+
+.zr-ptr-icon {
+  flex-shrink: 0;
+}
+
+.zr-ptr-icon--spinning {
+  animation: zr-ptr-spin 720ms linear infinite;
+}
+
+.zr-ptr-content--settling {
+  transition: transform 200ms var(--ds-motion-ease-decelerate);
+}
+
+@keyframes zr-ptr-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zr-ptr-indicator {
+    transition: none;
+    transform: translate3d(-50%, 0, 0) !important;
+  }
+
+  .zr-ptr-icon--spinning {
+    animation: none;
+  }
+
+  .zr-ptr-content,
+  .zr-ptr-content--settling {
+    transition: none;
+    transform: none !important;
   }
 }
