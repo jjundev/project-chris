@@ -7,9 +7,11 @@ import { ScopeProvider } from '@/core/scope/ScopeContext';
 import { MarksProvider } from '@/core/realtime/MarksContext';
 import { AppRouter } from '@/routes/AppRouter';
 
+const routerBasename = import.meta.env.BASE_URL.replace(/\/$/, '') || undefined;
+
 export function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={routerBasename}>
       <ThemeProvider>
         <UserPreferencesProvider>
           <ToastProvider>

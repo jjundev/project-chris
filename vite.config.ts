@@ -156,6 +156,7 @@ function createApiProxyConfig(
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const apiMode = process.env.VITE_API_MODE ?? env.VITE_API_MODE ?? 'mock';
+  const basePath = process.env.VITE_BASE_PATH ?? env.VITE_BASE_PATH ?? '/';
   const apiTarget = process.env.VITE_API_TARGET ?? env.VITE_API_TARGET ?? DEFAULT_API_TARGET;
   const allowWrites =
     (process.env.VITE_LIVE_WRITES ?? env.VITE_LIVE_WRITES ?? 'false').toLowerCase() === 'true';
@@ -173,6 +174,7 @@ export default defineConfig(({ mode }) => {
   const proxy = createApiProxyConfig(apiTarget, debugProxy);
 
   return {
+    base: basePath,
     plugins: [
       react(),
       createLiveWriteGuardPlugin({
